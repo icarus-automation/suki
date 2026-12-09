@@ -2,10 +2,10 @@
 
 import { refresh } from 'next/cache'
 import { Prisma } from '@/generated/prisma/client'
-import { requireOwner } from '@/lib/auth'
-import { newBillToken } from '@/lib/bill-token'
-import { unpricedLines } from '@/lib/bills'
-import { prisma } from '@/lib/db'
+import { requireOwner } from '@/lib/core/auth'
+import { newBillToken } from '@/lib/bills/bill-token'
+import { unpricedLines } from '@/lib/bills/bills'
+import { prisma } from '@/lib/core/db'
 import {
   packedLines,
   packingInputSchema,
@@ -15,8 +15,8 @@ import {
   type PackingResult,
   type ReplacementInput,
   type ReplacementResult,
-} from '@/lib/packing'
-import { weekPrices } from '@/lib/week-bills'
+} from '@/lib/packing/packing'
+import { weekPrices } from '@/lib/bills/week-bills'
 import type { ActionResult } from '../actions'
 
 const ALREADY_PACKED = 'This order is already packed. Reopen it to change it.'

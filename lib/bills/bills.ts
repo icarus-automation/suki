@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js'
 import type { Unit } from '@/generated/prisma/enums'
-import { lineTotal, sumLines, type DecimalValue } from './money'
+import { lineTotal, sumLines, type DecimalValue } from '../core/money'
 
 // How a packed order is billed. Nothing here is stored: a bill is worked out from the
 // packed amounts and the week's prices each time it is shown, so it always matches them.

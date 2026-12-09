@@ -1,8 +1,8 @@
 import 'server-only'
 import { Prisma } from '@/generated/prisma/client'
-import { prisma } from './db'
+import { prisma } from '../core/db'
 import { orderLines, savePolicy, type OrderEditor, type SaveOrderResult } from './orders'
-import { formatManila } from './time'
+import { formatManila } from '../core/time'
 
 /** A week as saving an order needs it: its cutoff, and the unit of each item on sale. */
 export const weekForOrder = {

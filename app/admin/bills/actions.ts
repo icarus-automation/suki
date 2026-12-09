@@ -1,8 +1,8 @@
 'use server'
 
 import { refresh } from 'next/cache'
-import { requireOwner } from '@/lib/auth'
-import { prisma } from '@/lib/db'
+import { requireOwner } from '@/lib/core/auth'
+import { prisma } from '@/lib/core/db'
 import type { ActionResult } from '../actions'
 
 /** Marks a bill paid, recording when. Only a packed order's bill can be paid. */

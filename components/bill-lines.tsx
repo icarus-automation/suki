@@ -1,10 +1,10 @@
 import { CircleCheckIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import type { BillAmounts } from '@/lib/bills'
-import { formatPeso } from '@/lib/money'
-import { formatQuantity } from '@/lib/quantity'
-import { formatManila } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import type { BillAmounts } from '@/lib/bills/bills'
+import { formatPeso } from '@/lib/core/money'
+import { formatQuantity } from '@/lib/core/quantity'
+import { formatManila } from '@/lib/core/time'
+import { cn } from '@/lib/core/utils'
 
 /**
  * A bill's lines, read-only: each item at its packed quantity × price and its amount,

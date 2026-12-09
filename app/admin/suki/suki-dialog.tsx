@@ -59,7 +59,7 @@ function SukiForm({ suki, onSaved }: { suki?: SukiRow; onSaved: () => void }) {
     resolver: zodResolver(sukiSchema),
     defaultValues: { name: suki?.name ?? '', note: suki?.note ?? '' },
   })
-  const { isSubmitting } = form.formState
+  const { isDirty, isSubmitting } = form.formState
 
   async function onSubmit(input: SukiInput) {
     let result
@@ -122,7 +122,8 @@ function SukiForm({ suki, onSaved }: { suki?: SukiRow; onSaved: () => void }) {
       </FieldGroup>
 
       <DialogFooter>
-        <Button type="submit" disabled={isSubmitting}>
+        {/* Nothing to save until something changes. A save closes the dialog. */}
+        <Button type="submit" disabled={isSubmitting || !isDirty}>
           {isSubmitting ? 'Saving…' : 'Save'}
         </Button>
       </DialogFooter>
@@ -168,7 +169,11 @@ function OrderLinkField({ suki }: { suki: SukiRow }) {
         />
         <CopyLinkButton token={suki.token} size="default" />
       </div>
-      <FieldDescription id="suki-link-hint">Always opens the current week’s order. No sign-in needed.</FieldDescription>
+      <FieldDescription id="suki-link-hint">
+        {suki.active
+          ? 'Always opens the current week’s order. No sign-in needed.'
+          : `This link is archived. It shows as no longer active. Reactivate ${suki.name} to turn it back on.`}
+      </FieldDescription>
       {confirming ? (
         <div role="group" aria-label="Make a new link" className="rounded-lg border bg-muted/50 p-3">
           <p>Make a new link? The current link stops working right away.</p>

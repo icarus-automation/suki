@@ -26,7 +26,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { PHOTO_ACCEPT, PHOTO_HINT, photoProblem } from '@/lib/item-photo'
+import { PHOTO_ACCEPT, PHOTO_HINT, photoProblem } from '@/lib/items/item-photo'
 import { saveItem } from '../actions'
 import { itemFormData, itemSchema, UNITS, type ItemInput, type ItemRow } from '../schemas'
 
@@ -64,12 +64,14 @@ function ItemForm({ item, onSaved }: { item?: ItemRow; onSaved: () => void }) {
     resolver: zodResolver(itemSchema),
     defaultValues: { name: item?.name ?? '', unit: item?.unit ?? 'kg', active: item?.active ?? true },
   })
-  const { isSubmitting } = form.formState
+  const { isDirty, isSubmitting } = form.formState
   const name = useWatch({ control: form.control, name: 'name' })
 
   const fileInput = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' })
   const [photoError, setPhotoError] = useState<string | null>(null)
+  // Nothing to save until a field or the photo changes. A save closes the dialog.
+  const changed = isDirty || photo.kind !== 'keep'
   const shownPhoto =
     photo.kind === 'replace' ? photo.previewUrl : photo.kind === 'keep' ? (item?.photoUrl ?? null) : null
 
@@ -204,7 +206,7 @@ function ItemForm({ item, onSaved }: { item?: ItemRow; onSaved: () => void }) {
       </FieldGroup>
 
       <DialogFooter>
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting || !changed}>
           {isSubmitting ? 'Saving…' : 'Save'}
         </Button>
       </DialogFooter>

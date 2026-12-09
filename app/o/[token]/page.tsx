@@ -1,18 +1,18 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
-import { CarrotIcon, ClockIcon, LockIcon, ShoppingBasketIcon } from 'lucide-react'
+import { CarrotIcon, ClockIcon, LinkIcon, LockIcon, ShoppingBasketIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { OrderForm } from '@/components/order-form'
 import { OrderLines } from '@/components/order-lines'
 import { Skeleton } from '@/components/ui/skeleton'
-import { prisma } from '@/lib/db'
-import { formatPeso } from '@/lib/money'
-import { estimateTotal } from '@/lib/orders'
-import { photoUrl } from '@/lib/r2'
-import { isSukiToken } from '@/lib/suki-token'
-import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { prisma } from '@/lib/core/db'
+import { formatPeso } from '@/lib/core/money'
+import { estimateTotal } from '@/lib/orders/orders'
+import { photoUrl } from '@/lib/core/r2'
+import { isSukiToken } from '@/lib/suki/suki-token'
+import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
+import { cn } from '@/lib/core/utils'
 import { saveSukiOrder } from './actions'
 
 export const metadata: Metadata = {
@@ -35,9 +35,20 @@ export default function SukiOrderPage({ params }: PageProps<'/o/[token]'>) {
 async function SukiOrder({ params }: Pick<PageProps<'/o/[token]'>, 'params'>) {
   const { token } = await params
   const suki = isSukiToken(token)
-    ? await prisma.suki.findUnique({ where: { token }, select: { id: true, name: true } })
+    ? await prisma.suki.findUnique({ where: { token }, select: { id: true, name: true, active: true } })
     : null
   if (!suki) notFound()
+  // An archived suki's link: nothing about them or their orders, and no way to order.
+  if (!suki.active) {
+    return (
+      <EmptyState
+        className="mb-6"
+        icon={<LinkIcon />}
+        title="This link is no longer active"
+        description="Message us if you want to order again."
+      />
+    )
+  }
 
   // The link always opens the current week: the latest one. Only items priced for it are on sale.
   const week = await prisma.week.findFirst({

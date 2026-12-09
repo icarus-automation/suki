@@ -1,6 +1,6 @@
 import { tz, TZDate } from '@date-fns/tz'
 import { addDays, startOfWeek } from 'date-fns'
-import { isOrderingOpen, MANILA } from './time'
+import { isOrderingOpen, MANILA } from '../core/time'
 
 /** Something to do on a day of the cycle. `time` is set only where the schedule names one. */
 export type Activity = { text: string; time?: string }
@@ -34,8 +34,8 @@ export const SCHEDULE: Cycle = [
       { time: '4:00 PM', text: 'Order cutoff' },
       { text: 'Send consolidated supplier orders' },
       { text: 'Allot ½ to 1 kg for pahabol orders' },
-      { text: 'Send farm produce orders (microgreens, leafy greens) through the farm staff group chat' },
-      { time: '8:00–11:00 PM', text: 'Receive the Dasma Kadiwa delivery' },
+      { text: 'Send farm produce orders, such as microgreens and leafy greens, through the farm staff group chat' },
+      { time: '8:00 to 11:00 PM', text: 'Receive the Dasma Kadiwa delivery' },
     ],
   },
   {

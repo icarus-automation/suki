@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // Saving as the owner, with the database replaced.
 const prisma = vi.hoisted(() => ({ order: { upsert: vi.fn(), deleteMany: vi.fn(), findUnique: vi.fn() } }))
 vi.mock('server-only', () => ({}))
-vi.mock('@/lib/db', () => ({ prisma }))
+vi.mock('@/lib/core/db', () => ({ prisma }))
 
 const { saveOrder } = await import('./save-order')
 

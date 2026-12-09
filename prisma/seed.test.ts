@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz'
 import { describe, expect, it } from 'vitest'
-import { parseQuantity } from '@/lib/quantity'
-import { MANILA } from '@/lib/time'
+import { parseQuantity } from '@/lib/core/quantity'
+import { MANILA } from '@/lib/core/time'
 import { DEMO_ITEMS, DEMO_ORDERS, DEMO_SUKI, LATEST_DEMO_HOUR, WEEK_CREATED_AT, demoTimeline } from './demo-data'
 import { seedTargetProblem } from './seed-guard'
 

@@ -5,8 +5,8 @@ import { EmptyState } from '@/components/empty-state'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { prisma } from '@/lib/db'
-import { formatManila, formatWeekRange } from '@/lib/time'
+import { prisma } from '@/lib/core/db'
+import { formatManila, formatWeekRange } from '@/lib/core/time'
 import { WeekHeader } from '../week-pages'
 
 /** Every order of one week, to pack or packed. The caller has already checked for the owner. */

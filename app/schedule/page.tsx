@@ -17,14 +17,14 @@ import {
 import { Wordmark } from '@/components/wordmark'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { prisma } from '@/lib/db'
-import { countdownTarget, cycleDates, cycleIndex, nextDay, SCHEDULE, type ScheduleDay } from '@/lib/schedule'
-import { formatManila } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { prisma } from '@/lib/core/db'
+import { countdownTarget, cycleDates, cycleIndex, nextDay, SCHEDULE, type ScheduleDay } from '@/lib/schedule/schedule'
+import { formatManila } from '@/lib/core/time'
+import { cn } from '@/lib/core/utils'
 import { CutoffCountdown } from './cutoff-countdown'
 
 export const metadata: Metadata = {
-  title: 'Weekly operations guide',
+  title: 'Weekly schedule',
   description: 'Today’s stage of the weekly cycle, what to do each day, and when orders close.',
   robots: { index: false, follow: false },
 }
@@ -51,11 +51,11 @@ export default function SchedulePage() {
           <Wordmark />
           <span aria-hidden className="h-6 w-px shrink-0 bg-border" />
           <h1 className="min-w-0 truncate font-heading font-semibold tracking-tight sm:text-lg">
-            Weekly operations guide
+            Weekly schedule
           </h1>
           <p className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">
             <BookOpenIcon aria-hidden className="size-4" />
-            <span className="max-sm:hidden">Staff guide ·</span> Read-only
+            Staff guide
           </p>
         </div>
       </header>
@@ -95,7 +95,7 @@ async function Schedule() {
           </div>
           <Activities day={stage} className="mt-4 text-base" />
           <p className="mt-4 text-base">
-            <span className="text-muted-foreground">Next:</span> <strong>{next.stage}</strong> on {next.day}
+            Next is <strong>{next.stage}</strong> on {next.day}.
           </p>
         </div>
         {cutoff && (
@@ -216,7 +216,7 @@ function CycleStrip({ now, today }: { now: Date; today: number }) {
       <h2 id="this-cycle" className="flex shrink-0 items-center gap-2 text-base text-accent-foreground">
         <CalendarDaysIcon aria-hidden className="size-5" />
         <span>
-          <strong className="font-semibold">This cycle</strong> (Thu – Wed)
+          <strong className="font-semibold">This cycle</strong>, Thu to Wed
         </span>
       </h2>
       <ol className="grid flex-1 grid-cols-7 gap-1.5 md:gap-2">
@@ -235,7 +235,7 @@ function CycleStrip({ now, today }: { now: Date; today: number }) {
             <span aria-hidden className="text-base font-semibold tabular-nums">
               {formatManila(dates[i], 'd')}
             </span>
-            <span className="sr-only">{`${day.day}, ${formatManila(dates[i], 'MMMM d')}: ${day.stage}`}</span>
+            <span className="sr-only">{`${day.day}, ${formatManila(dates[i], 'MMMM d')}. ${day.stage}.`}</span>
           </li>
         ))}
       </ol>

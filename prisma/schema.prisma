@@ -57,8 +57,11 @@ model Suki {
   name      String
   /// Free text for the owner, such as an address or delivery details.
   note      String?
-  /// The secret in the suki's order link (lib/suki-token.ts). A new token stops the old link working.
+  /// The secret in the suki's order link (lib/suki/suki-token.ts). A new token stops the old link working.
   token     String   @unique
+  /// False once the owner archives the suki: their order link stops working and they are left out of
+  /// new orders. Their past orders and bills stay, and reactivating makes the same link work again.
+  active    Boolean  @default(true)
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
   orders    Order[]
@@ -91,7 +94,7 @@ model Order {
 model OrderLine {
   orderId        String
   itemId         String
-  /// In the item's unit: kg in steps of 0.25, pieces and trays whole (lib/quantity.ts).
+  /// In the item's unit: kg in steps of 0.25, pieces and trays whole (lib/core/quantity.ts).
   quantity       Decimal  @db.Decimal(10, 3)
   /// How much was actually packed, in the same steps, when it differs from `quantity`.
   /// Null: packed as ordered. 0: not available. The bill uses this amount.
@@ -127,7 +130,7 @@ model ReplacementLine {
 model Bill {
   id        String    @id @default(cuid())
   orderId   String    @unique
-  /// The secret in the bill's public link, /b/<token> (lib/bill-token.ts).
+  /// The secret in the bill's public link, /b/<token> (lib/bills/bill-token.ts).
   token     String    @unique
   /// When the owner marked the bill paid. Null: unpaid.
   paidAt    DateTime? @db.Timestamptz

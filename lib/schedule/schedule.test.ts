@@ -1,7 +1,7 @@
 import { TZDate } from '@date-fns/tz'
 import { describe, expect, it } from 'vitest'
 import { countdownTarget, cycleDates, cycleIndex, nextDay, SCHEDULE, stageAt } from './schedule'
-import { formatManila, MANILA } from './time'
+import { formatManila, MANILA } from '../core/time'
 
 /** An instant given as a Manila wall-clock time (month is 1-based). */
 function manila(year: number, month: number, day: number, hour: number, minute = 0): Date {

@@ -4,12 +4,12 @@ import { Suspense } from 'react'
 import { ClockIcon } from 'lucide-react'
 import { BillLines, formatPaidDate } from '@/components/bill-lines'
 import { Skeleton } from '@/components/ui/skeleton'
-import { isBillToken } from '@/lib/bill-token'
-import { prisma } from '@/lib/db'
-import { formatPeso } from '@/lib/money'
-import { formatWeekRange } from '@/lib/time'
-import { billFor, orderForBill, weekPrices } from '@/lib/week-bills'
-import { cn } from '@/lib/utils'
+import { isBillToken } from '@/lib/bills/bill-token'
+import { prisma } from '@/lib/core/db'
+import { formatPeso } from '@/lib/core/money'
+import { formatWeekRange } from '@/lib/core/time'
+import { billFor, orderForBill, weekPrices } from '@/lib/bills/week-bills'
+import { cn } from '@/lib/core/utils'
 
 export const metadata: Metadata = {
   title: 'Your bill',

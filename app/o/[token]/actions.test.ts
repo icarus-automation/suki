@@ -1,6 +1,6 @@
 import { TZDate } from '@date-fns/tz'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MANILA } from '@/lib/time'
+import { MANILA } from '@/lib/core/time'
 
 // The suki's save action, run as the server runs it, with the database replaced.
 const prisma = vi.hoisted(() => ({
@@ -10,7 +10,7 @@ const prisma = vi.hoisted(() => ({
 }))
 vi.mock('server-only', () => ({}))
 vi.mock('next/cache', () => ({ refresh: vi.fn() }))
-vi.mock('@/lib/db', () => ({ prisma }))
+vi.mock('@/lib/core/db', () => ({ prisma }))
 
 const { saveSukiOrder } = await import('./actions')
 
@@ -35,7 +35,7 @@ const order = { weekId: 'week-1', quantities: { carrots: '0.25', cabbage: '2' },
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
-  prisma.suki.findUnique.mockResolvedValue({ id: 'suki-1' })
+  prisma.suki.findUnique.mockResolvedValue({ id: 'suki-1', active: true })
   prisma.week.findFirst.mockResolvedValue(week)
   prisma.order.upsert.mockResolvedValue({})
   prisma.order.deleteMany.mockResolvedValue({ count: 1 })
@@ -52,7 +52,7 @@ describe('saveSukiOrder', () => {
     vi.setSystemTime(manila(2026, 12, 12, 15, 59))
 
     expect(await saveSukiOrder(TOKEN, order)).toEqual({ ok: true, removed: false })
-    expect(prisma.suki.findUnique).toHaveBeenCalledWith({ where: { token: TOKEN }, select: { id: true } })
+    expect(prisma.suki.findUnique).toHaveBeenCalledWith({ where: { token: TOKEN }, select: { id: true, active: true } })
     expect(prisma.order.upsert).toHaveBeenCalledOnce()
     const { where, create, update } = prisma.order.upsert.mock.calls[0][0]
     // One order per suki per week: a second save updates the same one.
@@ -134,6 +134,20 @@ describe('saveSukiOrder', () => {
 
     expect((await saveSukiOrder(TOKEN, order)).ok).toBe(false)
     expect(prisma.order.upsert).not.toHaveBeenCalled()
+  })
+
+  it('turns away an archived suki before the cutoff, and nothing is written', async () => {
+    vi.setSystemTime(manila(2026, 12, 10, 9, 0))
+    prisma.suki.findUnique.mockResolvedValue({ id: 'suki-1', active: false })
+
+    expect(await saveSukiOrder(TOKEN, order)).toEqual({ ok: false, error: 'This link is no longer active.' })
+    // Not a new order, a change, or a cancellation.
+    expect(await saveSukiOrder(TOKEN, { ...order, quantities: { carrots: '0', cabbage: '' } })).toEqual({
+      ok: false,
+      error: 'This link is no longer active.',
+    })
+    expect(prisma.order.upsert).not.toHaveBeenCalled()
+    expect(prisma.order.deleteMany).not.toHaveBeenCalled()
   })
 
   it('turns away a malformed token without looking it up', async () => {

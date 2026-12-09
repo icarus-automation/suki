@@ -6,11 +6,11 @@ import { EmptyState } from '@/components/empty-state'
 import { ItemThumb } from '@/components/item-thumb'
 import { Wordmark } from '@/components/wordmark'
 import { Skeleton } from '@/components/ui/skeleton'
-import { prisma } from '@/lib/db'
-import { formatPeso } from '@/lib/money'
-import { photoUrl } from '@/lib/r2'
-import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { prisma } from '@/lib/core/db'
+import { formatPeso } from '@/lib/core/money'
+import { photoUrl } from '@/lib/core/r2'
+import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
+import { cn } from '@/lib/core/utils'
 
 export const metadata: Metadata = {
   title: 'This week’s prices',

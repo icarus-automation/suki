@@ -3,7 +3,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 const isAdminRoute = createRouteMatcher(['/admin(.*)'])
 
 // Sends signed-out visitors to /sign-in before an admin page renders. Admin pages
-// and server actions still call requireOwner() themselves (lib/auth.ts).
+// and server actions still call requireOwner() themselves (lib/core/auth.ts).
 // Everything outside /admin is public and never redirected: the price page (/prices),
 // suki order links (/o/<token>) and bill links (/b/<token>), which suki open from
 // Messenger without signing in, and the staff schedule (/schedule).

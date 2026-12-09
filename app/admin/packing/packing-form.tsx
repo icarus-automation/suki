@@ -8,10 +8,10 @@ import { ItemThumb } from '@/components/item-thumb'
 import { QuantityStepper } from '@/components/quantity-stepper'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { formatPeso, lineTotal, sumLines } from '@/lib/money'
-import { parsePackedQuantity } from '@/lib/packing'
-import { formatQuantity, unitName } from '@/lib/quantity'
-import { cn } from '@/lib/utils'
+import { formatPeso, lineTotal, sumLines } from '@/lib/core/money'
+import { parsePackedQuantity } from '@/lib/packing/packing'
+import { formatQuantity, unitName } from '@/lib/core/quantity'
+import { cn } from '@/lib/core/utils'
 import { savePacking } from './actions'
 
 /** An order line to pack. Quantities and the price are decimal strings. */
@@ -54,6 +54,8 @@ export function PackingForm({
       parsed.ok && line.unitPrice !== null ? [lineTotal(parsed.quantity, line.unitPrice)] : [],
     ),
   )
+  // Whether any amount differs, by value, from the one stored. Once a save refreshes `lines`, none does.
+  const changed = parsed.some(({ line, parsed }) => !parsed.ok || !parsed.quantity.equals(line.packed))
 
   function setQuantity(itemId: string, value: string) {
     setQuantities((current) => ({ ...current, [itemId]: value }))
@@ -85,8 +87,8 @@ export function PackingForm({
         const result = await savePacking(orderId, input, markPacked)
         if (result.ok) {
           // Marked packed: the page now shows the packed order and its bill instead of this form.
-          if (markPacked) toast.success('Order packed', { description: 'Its bill is ready to send.' })
-          else toast.success('Amounts saved', { description: 'Mark the order packed when it is ready.' })
+          if (markPacked) toast.success('Order packed', { description: 'You can send the bill.' })
+          else toast.success('Amounts saved', { description: 'Mark the order packed when you finish packing.' })
         } else {
           setProblems(result.problems ?? {})
           toast.error(result.error)
@@ -132,7 +134,15 @@ export function PackingForm({
             <p className="text-xl font-semibold tabular-nums">{formatPeso(total)}</p>
           </div>
           <div className="flex gap-2">
-            <Button type="submit" form="packing-form" variant="outline" size="lg" disabled={pending} className="h-11 px-4">
+            {/* Save only once an amount changes. Mark packed saves any changes too, so it is always there. */}
+            <Button
+              type="submit"
+              form="packing-form"
+              variant="outline"
+              size="lg"
+              disabled={pending || !changed}
+              className="h-11 px-4"
+            >
               Save
             </Button>
             <Button

@@ -4,7 +4,7 @@ import { MinusIcon, PlusIcon } from 'lucide-react'
 import type { Unit } from '@/generated/prisma/enums'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { parseQuantity, stepQuantity } from '@/lib/quantity'
+import { parseQuantity, stepQuantity } from '@/lib/core/quantity'
 
 /**
  * A quantity box with − and + buttons that step in the unit's steps (0.25 kg, whole

@@ -5,7 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@/generated/prisma/client'
 import { isOrderingOpen, MANILA, nextCutoff } from './time'
 
-// Writes and reads a week's cutoff through the app's own client (lib/db.ts), against the
+// Writes and reads a week's cutoff through the app's own client (lib/core/db.ts), against the
 // local Postgres named in .env. Skipped when there is no database to connect to.
 config({ quiet: true })
 vi.mock('server-only', () => ({}))

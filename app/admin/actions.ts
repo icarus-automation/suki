@@ -2,14 +2,14 @@
 
 import { refresh } from 'next/cache'
 import { Prisma } from '@/generated/prisma/client'
-import { requireOwner } from '@/lib/auth'
-import { prisma } from '@/lib/db'
-import { checkPhoto, type PhotoType } from '@/lib/item-photo'
-import { orderInputSchema, type OrderInput, type SaveOrderResult } from '@/lib/orders'
-import { deletePhoto, newPhotoKey, uploadPhoto } from '@/lib/r2'
-import { saveOrder, weekForOrder } from '@/lib/save-order'
-import { newSukiToken } from '@/lib/suki-token'
-import { formatManila, isOrderingOpen, nextCutoff } from '@/lib/time'
+import { requireOwner } from '@/lib/core/auth'
+import { prisma } from '@/lib/core/db'
+import { checkPhoto, type PhotoType } from '@/lib/items/item-photo'
+import { orderInputSchema, type OrderInput, type SaveOrderResult } from '@/lib/orders/orders'
+import { deletePhoto, newPhotoKey, uploadPhoto } from '@/lib/core/r2'
+import { saveOrder, weekForOrder } from '@/lib/orders/save-order'
+import { newSukiToken } from '@/lib/suki/suki-token'
+import { formatManila, isOrderingOpen, nextCutoff } from '@/lib/core/time'
 import { itemSchema, sukiSchema, weekPricesSchema, type SukiInput, type WeekPricesInput } from './schemas'
 
 export type ActionResult = { ok: true } | { ok: false; error: string; field?: 'name' | 'photo' }
@@ -176,8 +176,32 @@ export async function newSukiLink(id: string): Promise<ActionResult> {
 }
 
 /**
+ * Archives a suki: their order link stops working and they are left out of new orders.
+ * Their past orders, bills and bill links stay, and so does an order already placed this week.
+ */
+export async function archiveSuki(id: string): Promise<ActionResult> {
+  return setSukiActive(id, false)
+}
+
+/** Reactivates an archived suki: their same order link works again. */
+export async function reactivateSuki(id: string): Promise<ActionResult> {
+  return setSukiActive(id, true)
+}
+
+async function setSukiActive(id: string, active: boolean): Promise<ActionResult> {
+  await requireOwner()
+
+  const { count } = await prisma.suki.updateMany({ where: { id }, data: { active } })
+  if (count === 0) return { ok: false, error: 'This suki no longer exists.' }
+
+  refresh()
+  return { ok: true }
+}
+
+/**
  * Adds or changes a suki's order for any week, before or after its cutoff. Saved
- * after the cutoff, the order is marked pahabol (a late order).
+ * after the cutoff, the order is marked pahabol (a late order). An archived suki
+ * gets no new order, but an order they already have can still be changed.
  */
 export async function saveOwnerOrder(sukiId: string, input: OrderInput): Promise<SaveOrderResult> {
   await requireOwner()
@@ -191,10 +215,16 @@ export async function saveOwnerOrder(sukiId: string, input: OrderInput): Promise
 
   const [week, suki] = await Promise.all([
     prisma.week.findUnique({ where: { id: parsed.data.weekId }, select: weekForOrder }),
-    prisma.suki.findUnique({ where: { id: sukiId }, select: { id: true } }),
+    prisma.suki.findUnique({
+      where: { id: sukiId },
+      select: { id: true, name: true, active: true, orders: { where: { weekId: parsed.data.weekId }, select: { id: true } } },
+    }),
   ])
   if (!week) return { ok: false, error: 'This week no longer exists.' }
   if (!suki) return { ok: false, error: 'This suki no longer exists.' }
+  if (!suki.active && suki.orders.length === 0) {
+    return { ok: false, error: `${suki.name} is archived. Reactivate them on the Suki page to add an order.` }
+  }
 
   const result = await saveOrder({ by: 'owner', week, sukiId: suki.id, input: parsed.data, now })
   if (result.ok) refresh()

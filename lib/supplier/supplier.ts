@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js'
 import type { Unit } from '@/generated/prisma/enums'
-import type { DecimalValue } from './money'
-import { formatQuantity } from './quantity'
+import type { DecimalValue } from '../core/money'
+import { formatQuantity } from '../core/quantity'
 
 // The week's supplier list: how much of each item to buy, for every order of the week.
 

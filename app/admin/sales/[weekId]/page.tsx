@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { requireOwner } from '@/lib/auth'
+import { requireOwner } from '@/lib/core/auth'
 import { WeekPageSkeleton } from '../../week-page-skeleton'
 import { WeekSales } from '../week-sales'
 

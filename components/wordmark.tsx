@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/core/utils'
 
 /** The Suki text wordmark, in place of a logo. */
 export function Wordmark({ className }: { className?: string }) {

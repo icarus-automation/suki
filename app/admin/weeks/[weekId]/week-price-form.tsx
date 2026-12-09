@@ -32,20 +32,27 @@ export function WeekPriceForm({
     [weekId, items],
   )
   const form = useForm<WeekPricesInput>({ resolver: zodResolver(weekPricesSchema), values })
-  const { errors, isSubmitting } = form.formState
+  const { errors, isDirty, isSubmitting } = form.formState
 
   async function onSubmit(input: WeekPricesInput) {
     try {
       const result = await saveWeekPrices(input)
-      if (result.ok) toast.success('Prices saved')
-      else toast.error(result.error)
+      if (result.ok) {
+        toast.success('Prices saved')
+        // What was saved is the form's new starting point, so Save turns off again. The refresh
+        // alone does not do it when the stored prices are unchanged, as for 80.5 over 80.50.
+        form.reset(input)
+      } else {
+        toast.error(result.error)
+      }
     } catch {
       toast.error('Could not save the prices. Check your connection and try again.')
     }
   }
 
+  // Nothing to save until a price changes.
   const saveButton = (
-    <Button type="submit" disabled={isSubmitting}>
+    <Button type="submit" disabled={isSubmitting || !isDirty}>
       {isSubmitting ? 'Saving…' : 'Save prices'}
     </Button>
   )

@@ -1,8 +1,8 @@
 import 'server-only'
 import type { Prisma } from '@/generated/prisma/client'
 import { computeBill, type BillAmounts, type BillLineSource } from './bills'
-import { prisma } from './db'
-import type { DecimalValue } from './money'
+import { prisma } from '../core/db'
+import type { DecimalValue } from '../core/money'
 
 const item = { select: { id: true, name: true, unit: true, photoKey: true } } as const
 

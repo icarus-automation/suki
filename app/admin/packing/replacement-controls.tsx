@@ -9,8 +9,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { parseReplacementQuantity, REPLACEMENT_NOTE_MAX, type ReplacementResult } from '@/lib/packing'
-import { unitName } from '@/lib/quantity'
+import { parseReplacementQuantity, REPLACEMENT_NOTE_MAX, type ReplacementResult } from '@/lib/packing/packing'
+import { unitName } from '@/lib/core/quantity'
 import { addReplacement, removeReplacement } from './actions'
 
 export type ReplacementItem = { id: string; name: string; unit: Unit }
@@ -53,6 +53,8 @@ function ReplacementForm({
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [pending, startTransition] = useTransition()
   const item = items.find((option) => option.id === itemId)
+  // Nothing to add until something is filled in. Adding closes the dialog.
+  const changed = itemId !== null || quantity !== '' || note !== ''
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -155,7 +157,7 @@ function ReplacementForm({
       </FieldGroup>
 
       <DialogFooter>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !changed}>
           {pending ? 'Adding…' : 'Add replacement'}
         </Button>
       </DialogFooter>

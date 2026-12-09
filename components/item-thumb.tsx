@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/core/utils'
 
 const SIZES = {
   sm: { box: 'size-10 text-base', px: 40 },

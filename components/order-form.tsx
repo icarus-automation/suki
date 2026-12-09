@@ -8,10 +8,10 @@ import { QuantityStepper } from '@/components/quantity-stepper'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { formatPeso, lineTotal } from '@/lib/money'
-import { estimateTotal, ORDER_NOTE_MAX, type OrderInput, type SaveOrderResult } from '@/lib/orders'
-import { parseQuantity, unitName } from '@/lib/quantity'
-import { cn } from '@/lib/utils'
+import { formatPeso, lineTotal } from '@/lib/core/money'
+import { estimateTotal, ORDER_NOTE_MAX, type OrderInput, type SaveOrderResult } from '@/lib/orders/orders'
+import { parseQuantity, unitName } from '@/lib/core/quantity'
+import { cn } from '@/lib/core/utils'
 
 /** An item on sale this week, with its price per unit as a decimal string. */
 export type OrderFormItem = { id: string; name: string; unit: Unit; unitPrice: string; photoUrl: string | null }
@@ -58,6 +58,11 @@ export function OrderForm({
   const hasEntries = parsed.some(({ parsed }) => !parsed.ok || !parsed.quantity.isZero())
   // Saving a stored order with nothing in it cancels it; with no stored order there is nothing to save.
   const cancels = saved !== null && !hasEntries
+  // Whether the form differs from the stored order, compared as the server stores it: amounts by
+  // value (blank is 0, 1.50 is 1.5) and the note trimmed. Once a save refreshes `saved`, it no longer does.
+  const changed =
+    note.trim() !== (saved?.note ?? '') ||
+    parsed.some(({ item, parsed }) => !parsed.ok || !parsed.quantity.equals(saved?.quantities[item.id] ?? '0'))
 
   function setQuantity(itemId: string, value: string) {
     setQuantities((current) => ({ ...current, [itemId]: value }))
@@ -154,7 +159,7 @@ export function OrderForm({
             type="submit"
             size="lg"
             variant={cancels ? 'destructive' : 'default'}
-            disabled={pending || (saved === null && !hasEntries)}
+            disabled={pending || !changed || (saved === null && !hasEntries)}
             className="h-11 px-5 text-base"
           >
             {pending ? 'Saving…' : cancels ? 'Cancel order' : 'Save order'}

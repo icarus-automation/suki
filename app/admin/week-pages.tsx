@@ -4,9 +4,9 @@ import { CalendarDaysIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { PageHeader } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
-import { requireOwner } from '@/lib/auth'
-import { prisma } from '@/lib/db'
-import { formatWeekRange } from '@/lib/time'
+import { requireOwner } from '@/lib/core/auth'
+import { prisma } from '@/lib/core/db'
+import { formatWeekRange } from '@/lib/core/time'
 import { WeekPicker, type WeekOption } from './week-picker'
 
 // Shared by the week-by-week admin pages (supplier list, packing, bills, sales). Each has

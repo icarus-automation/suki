@@ -1,8 +1,8 @@
 import type { Unit } from '@/generated/prisma/enums'
 import { ItemThumb } from '@/components/item-thumb'
-import { formatPeso, lineTotal, type DecimalValue } from '@/lib/money'
-import { formatQuantity } from '@/lib/quantity'
-import { cn } from '@/lib/utils'
+import { formatPeso, lineTotal, type DecimalValue } from '@/lib/core/money'
+import { formatQuantity } from '@/lib/core/quantity'
+import { cn } from '@/lib/core/utils'
 
 export type OrderLineView = {
   itemId: string

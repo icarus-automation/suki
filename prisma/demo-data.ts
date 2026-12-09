@@ -1,6 +1,6 @@
 import type { Unit } from '@/generated/prisma/enums'
-import type { OrderEditor } from '@/lib/orders'
-import { nextCutoff } from '@/lib/time'
+import type { OrderEditor } from '@/lib/orders/orders'
+import { nextCutoff } from '@/lib/core/time'
 
 // What `pnpm db:seed` fills the app with for a demo: two weeks with every feature in use.
 // Prices are sample values for the demo, not real ones. Quantities and prices are written

@@ -1,7 +1,7 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { PHOTO_EXTENSIONS, type PhotoType } from './item-photo'
+import { PHOTO_EXTENSIONS, type PhotoType } from '../items/item-photo'
 
 // Item photos live in a Cloudflare R2 bucket, reached through its S3-compatible API.
 // The database stores only each photo's object key; the public URL is built from it.

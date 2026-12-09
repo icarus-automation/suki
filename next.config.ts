@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-/** Item photos are served from the R2 bucket's public URL (see lib/r2.ts). */
+/** Item photos are served from the R2 bucket's public URL (see lib/core/r2.ts). */
 function photoPatterns(): URL[] {
   const base = process.env.R2_PUBLIC_BASE_URL;
   if (!base) return [];
@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      // Item photos are up to 4 MB (lib/item-photo.ts). The extra room lets a slightly
+      // Item photos are up to 4 MB (lib/items/item-photo.ts). The extra room lets a slightly
       // larger file reach the server's own check, which explains the limit to the owner.
       bodySizeLimit: "5mb",
     },

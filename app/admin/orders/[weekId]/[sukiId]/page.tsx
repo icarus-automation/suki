@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { CarrotIcon, ClockIcon, PackageCheckIcon } from 'lucide-react'
+import { ArchiveIcon, CarrotIcon, ClockIcon, PackageCheckIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { OrderForm } from '@/components/order-form'
 import { OrderLines } from '@/components/order-lines'
@@ -10,10 +10,10 @@ import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { requireOwner } from '@/lib/auth'
-import { prisma } from '@/lib/db'
-import { photoUrl } from '@/lib/r2'
-import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/time'
+import { requireOwner } from '@/lib/core/auth'
+import { prisma } from '@/lib/core/db'
+import { photoUrl } from '@/lib/core/r2'
+import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
 import { saveOwnerOrder } from '../../../actions'
 import { WeekStatus } from '../../../week-status'
 
@@ -51,6 +51,7 @@ async function EditOrder({ params }: Pick<Props, 'params'>) {
       select: {
         id: true,
         name: true,
+        active: true,
         orders: {
           where: { weekId },
           select: {
@@ -76,6 +77,25 @@ async function EditOrder({ params }: Pick<Props, 'params'>) {
       description={`Week of ${formatWeekRange(week.cutoffAt)}. Orders ${open ? 'close' : 'closed'} ${formatManila(week.cutoffAt)} (Manila time).`}
     />
   )
+
+  // An archived suki gets no new order. An order they already have stays, and can still be changed.
+  if (!suki.active && !order) {
+    return (
+      <>
+        {header}
+        <EmptyState
+          icon={<ArchiveIcon />}
+          title={`${suki.name} is archived`}
+          description="Reactivate them on the Suki page to add an order."
+          action={
+            <Link href="/admin/suki?show=archived" className={buttonVariants()}>
+              Go to Suki
+            </Link>
+          }
+        />
+      </>
+    )
+  }
 
   if (week.prices.length === 0) {
     return (

@@ -1,8 +1,8 @@
 import type Decimal from 'decimal.js'
 import { z } from 'zod'
 import type { Unit } from '@/generated/prisma/enums'
-import type { DecimalValue } from './money'
-import { parseQuantity, type ParsedQuantity } from './quantity'
+import type { DecimalValue } from '../core/money'
+import { parseQuantity, type ParsedQuantity } from '../core/quantity'
 
 // Rules for packing an order, shared by the packing screen and the server actions.
 

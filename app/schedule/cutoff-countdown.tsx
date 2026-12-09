@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { ClockIcon } from 'lucide-react'
-import { formatCountdown } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { formatCountdown } from '@/lib/core/time'
+import { cn } from '@/lib/core/utils'
 
 /**
  * A live countdown to the current week's order cutoff, ticking on the device's clock. It
@@ -56,7 +56,7 @@ export function CutoffCountdown({
         {formatCountdown(left)}
       </p>
       <p className="mt-2 text-muted-foreground">
-        Cutoff: {cutoffLabel} <span className="whitespace-nowrap">(Manila time)</span>
+        {closed ? 'Closed' : 'Closes'} {cutoffLabel} <span className="whitespace-nowrap">(Manila time)</span>
       </p>
     </div>
   )

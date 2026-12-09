@@ -2,13 +2,13 @@
 // the server starts (instrumentation.ts), so a deployment missing one fails at once, naming it,
 // instead of partway through whichever page first needs it.
 export const REQUIRED_ENV = [
-  // lib/db.ts
+  // lib/core/db.ts
   'DATABASE_URL',
   // @clerk/nextjs. The sign-in URL keeps sign-in on our own page (app/sign-in), not Clerk's hosted one.
   'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
   'CLERK_SECRET_KEY',
   'NEXT_PUBLIC_CLERK_SIGN_IN_URL',
-  // lib/r2.ts, for item photos. next.config.ts reads R2_PUBLIC_BASE_URL too.
+  // lib/core/r2.ts, for item photos. next.config.ts reads R2_PUBLIC_BASE_URL too.
   'R2_ACCOUNT_ID',
   'R2_ACCESS_KEY_ID',
   'R2_SECRET_ACCESS_KEY',

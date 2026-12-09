@@ -10,15 +10,16 @@ import { PageHeader } from '@/components/page-header'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { prisma } from '@/lib/db'
-import { formatPeso, lineTotal, sumLines, type DecimalValue } from '@/lib/money'
-import { estimateTotal } from '@/lib/orders'
-import { formatQuantity } from '@/lib/quantity'
-import { photoUrl } from '@/lib/r2'
-import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/time'
-import { cn } from '@/lib/utils'
+import { prisma } from '@/lib/core/db'
+import { formatPeso, lineTotal, sumLines, type DecimalValue } from '@/lib/core/money'
+import { estimateTotal } from '@/lib/orders/orders'
+import { formatQuantity } from '@/lib/core/quantity'
+import { photoUrl } from '@/lib/core/r2'
+import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
+import { cn } from '@/lib/core/utils'
 import { WeekStatus } from '../week-status'
 import { WeekPicker } from '../week-picker'
+import { OrderList } from './order-list'
 
 const item = { select: { id: true, name: true, unit: true, photoKey: true } } as const
 
@@ -56,7 +57,12 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
         },
       },
     }),
-    prisma.suki.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    // Active suki, plus any archived suki who ordered this week: their order stays.
+    prisma.suki.findMany({
+      where: { OR: [{ active: true }, { orders: { some: { weekId } } }] },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, active: true },
+    }),
     prisma.week.findMany({ orderBy: { cutoffAt: 'desc' }, take: 12, select: { id: true, cutoffAt: true } }),
   ])
   if (!week) notFound()
@@ -77,6 +83,7 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
     }))
     return [{ suki, order, lines, total: estimateTotal(lines) }]
   })
+  // Only active suki: an archived suki is here only because they ordered.
   const notOrdered = allSuki.filter((suki) => !orderBySuki.has(suki.id))
   const pahabolCount = ordered.filter(({ order }) => order.pahabol).length
 
@@ -131,6 +138,11 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
   }
 
   const editHref = (sukiId: string) => `/admin/orders/${week.id}/${sukiId}`
+  const ordersHeading = (
+    <h2 id="suki-orders" className="font-heading text-base font-semibold">
+      Orders <span className="font-normal text-muted-foreground">({ordered.length})</span>
+    </h2>
+  )
 
   return (
     <>
@@ -198,51 +210,60 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
         </section>
 
         <section aria-labelledby="suki-orders" className="space-y-3">
-          <h2 id="suki-orders" className="font-heading text-base font-semibold">
-            Orders <span className="font-normal text-muted-foreground">({ordered.length})</span>
-          </h2>
           {ordered.length === 0 ? (
-            <p className="rounded-lg border border-dashed bg-card px-4 py-6 text-center text-muted-foreground">
-              No orders for this week yet.
-            </p>
+            <>
+              {ordersHeading}
+              <p className="rounded-lg border border-dashed bg-card px-4 py-6 text-center text-muted-foreground">
+                No orders for this week yet.
+              </p>
+            </>
           ) : (
-            <ul className="space-y-3">
-              {ordered.map(({ suki, order, lines, total }) => (
-                <li key={suki.id} className="overflow-hidden rounded-lg border bg-card">
-                  <div className="flex items-start gap-3 border-b px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 font-medium break-words">
+            <OrderList
+              heading={ordersHeading}
+              orders={ordered.map(({ suki, order, lines, total }) => ({
+                id: suki.id,
+                summary: (
+                  <>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2 font-medium break-words">
                         {suki.name}
                         {order.pahabol && <Badge>Pahabol</Badge>}
                         {order.packedAt && <Badge variant="soft">Packed</Badge>}
-                      </p>
-                      <p className="text-muted-foreground">Updated {formatManila(order.updatedAt)}</p>
+                        {!suki.active && <Badge variant="outline">Archived</Badge>}
+                      </span>
+                      <span className="block text-muted-foreground">
+                        {lines.length} {lines.length === 1 ? 'item' : 'items'} · Updated {formatManila(order.updatedAt)}
+                      </span>
+                    </span>
+                    <span className="text-right">
+                      <span className="block text-muted-foreground">Estimated</span>
+                      <span className="block font-semibold tabular-nums">{formatPeso(total)}</span>
+                    </span>
+                  </>
+                ),
+                details: (
+                  <>
+                    <OrderLines lines={lines} className="px-4 py-1" />
+                    {order.note && (
+                      <div className="flex items-start gap-2 border-t px-4 py-3">
+                        <MessageSquareTextIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                        <p className="min-w-0 break-words whitespace-pre-line">
+                          <span className="sr-only">Note: </span>
+                          {order.note}
+                        </p>
+                      </div>
+                    )}
+                    <div className="flex justify-end border-t bg-muted/50 px-4 py-2">
+                      <Link href={editHref(suki.id)} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                        <PencilIcon />
+                        Edit order
+                        <span className="sr-only">for {suki.name}</span>
+                      </Link>
                     </div>
-                    <div className="text-right">
-                      <p className="text-muted-foreground">Estimated</p>
-                      <p className="font-semibold tabular-nums">{formatPeso(total)}</p>
-                    </div>
-                  </div>
-                  <OrderLines lines={lines} className="px-4 py-1" />
-                  {order.note && (
-                    <div className="flex items-start gap-2 border-t px-4 py-3">
-                      <MessageSquareTextIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                      <p className="min-w-0 break-words whitespace-pre-line">
-                        <span className="sr-only">Note: </span>
-                        {order.note}
-                      </p>
-                    </div>
-                  )}
-                  <div className="flex justify-end border-t bg-muted/50 px-4 py-2">
-                    <Link href={editHref(suki.id)} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                      <PencilIcon />
-                      Edit order
-                      <span className="sr-only">for {suki.name}</span>
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  </>
+                ),
+              }))}
+            />
           )}
         </section>
 

@@ -49,7 +49,7 @@ export type WeekPricesInput = z.infer<typeof weekPricesSchema>
 
 export const SUKI_NOTE_MAX = 500
 
-export type SukiRow = { id: string; name: string; note: string | null; token: string }
+export type SukiRow = { id: string; name: string; note: string | null; token: string; active: boolean }
 
 export const sukiSchema = z.object({
   name: z.string().trim().min(1, 'Enter a name.').max(80, 'Keep the name under 80 characters.'),

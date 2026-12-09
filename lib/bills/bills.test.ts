@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeBill, unpricedLines, type BillLineSource } from './bills'
-import { formatPeso } from './money'
+import { formatPeso } from '../core/money'
 
 function line(overrides: Partial<BillLineSource> & Pick<BillLineSource, 'itemId'>): BillLineSource {
   return { name: overrides.itemId, unit: 'kg', quantity: '1', packedQuantity: null, unitPrice: '10.00', ...overrides }
