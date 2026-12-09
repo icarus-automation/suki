@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Unit {
+  kg
+  piece
+  tray
+}
+
+/// Something the owner sells. Price is not stored here: it changes weekly (see WeekPrice).
+model Item {
+  id           String            @id @default(cuid())
+  name         String            @unique
+  unit         Unit
+  active       Boolean           @default(true)
+  /// Object key of the item's photo in the R2 bucket, e.g. "items/<uuid>.webp". Null: no photo.
+  photoKey     String?
+  createdAt    DateTime          @default(now()) @db.Timestamptz
+  updatedAt    DateTime          @updatedAt @db.Timestamptz
+  prices       WeekPrice[]
+  orderLines   OrderLine[]
+  replacements ReplacementLine[]
+}
+
+/// One Thursday-to-Tuesday ordering cycle. Orders close at cutoffAt (stored in UTC).
+model Week {
+  id        String      @id @default(cuid())
+  cutoffAt  DateTime    @unique @db.Timestamptz
+  createdAt DateTime    @default(now()) @db.Timestamptz
+  prices    WeekPrice[]
+  orders    Order[]
+}
+
+/// An item's price per unit for one week. An item is on sale that week only if this row exists.
+model WeekPrice {
+  weekId    String
+  itemId    String
+  unitPrice Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  week      Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  item      Item     @relation(fields: [itemId], references: [id])
+
+  @@id([weekId, itemId])
+  @@index([itemId])
+}
+
+/// A regular customer. Orders through a personal link, /o/<token>, without signing in.
+model Suki {
+  id        String   @id @default(cuid())
+  name      String
+  /// Free text for the owner, such as an address or delivery details.
+  note      String?
+  /// The secret in the suki's order link (lib/suki-token.ts). A new token stops the old link working.
+  token     String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  orders    Order[]
+}
+
+/// A suki's order for one week. There is one per suki per week: saving again updates it.
+model Order {
+  id           String            @id @default(cuid())
+  weekId       String
+  sukiId       String
+  note         String?
+  /// Created or changed by the owner after the week's cutoff: a late ("pahabol") order.
+  pahabol      Boolean           @default(false)
+  /// When the owner marked the order packed. Null while it is still to pack, or after she
+  /// reopens it. A packed order is billed, and it is locked until she reopens it.
+  packedAt     DateTime?         @db.Timestamptz
+  createdAt    DateTime          @default(now()) @db.Timestamptz
+  updatedAt    DateTime          @updatedAt @db.Timestamptz
+  week         Week              @relation(fields: [weekId], references: [id])
+  suki         Suki              @relation(fields: [sukiId], references: [id])
+  lines        OrderLine[]
+  replacements ReplacementLine[]
+  bill         Bill?
+
+  @@unique([weekId, sukiId])
+  @@index([sukiId])
+}
+
+/// How much of one item an order asks for. Only quantities above zero are stored.
+model OrderLine {
+  orderId        String
+  itemId         String
+  /// In the item's unit: kg in steps of 0.25, pieces and trays whole (lib/quantity.ts).
+  quantity       Decimal  @db.Decimal(10, 3)
+  /// How much was actually packed, in the same steps, when it differs from `quantity`.
+  /// Null: packed as ordered. 0: not available. The bill uses this amount.
+  packedQuantity Decimal? @db.Decimal(10, 3)
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item           Item     @relation(fields: [itemId], references: [id])
+
+  @@id([orderId, itemId])
+  @@index([itemId])
+}
+
+/// Something the owner adds to an order in place of an item she could not get. It is free
+/// (₱0.00 on the bill) and is bought and packed like any other line.
+model ReplacementLine {
+  id        String   @id @default(cuid())
+  orderId   String
+  itemId    String
+  /// In the item's unit, in the same steps as an order line. Always above zero.
+  quantity  Decimal  @db.Decimal(10, 3)
+  /// Shown to the suki on the bill, e.g. "For the eggplant".
+  note      String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  item      Item     @relation(fields: [itemId], references: [id])
+
+  @@index([orderId])
+  @@index([itemId])
+}
+
+/// An order's bill, made the first time the order is marked packed. Its amounts are never
+/// stored: they are worked out from the packed amounts and the week's prices when shown.
+/// It stays when the order is reopened, so the link the suki has keeps working.
+model Bill {
+  id        String    @id @default(cuid())
+  orderId   String    @unique
+  /// The secret in the bill's public link, /b/<token> (lib/bill-token.ts).
+  token     String    @unique
+  /// When the owner marked the bill paid. Null: unpaid.
+  paidAt    DateTime? @db.Timestamptz
+  createdAt DateTime  @default(now()) @db.Timestamptz
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
