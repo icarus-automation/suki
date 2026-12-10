@@ -5,11 +5,13 @@ import { formatPeso } from '@/lib/core/money'
 import { formatQuantity } from '@/lib/core/quantity'
 import { formatManila } from '@/lib/core/time'
 import { cn } from '@/lib/core/utils'
+import { formatPieces } from '@/lib/items/pieces'
 
 /**
  * A bill's lines, read-only: each item at its packed quantity × price and its amount,
  * items not available at ₱0.00, then replacement lines at ₱0.00 with their notes, and
- * the total. Shown to the suki on their bill link and to the owner in admin.
+ * the total. A line ordered by the piece is billed on its packed kg and notes the pieces
+ * ordered. Shown to the suki on their bill link and to the owner in admin.
  */
 export function BillLines({ amounts, className }: { amounts: BillAmounts; className?: string }) {
   return (
@@ -21,12 +23,17 @@ export function BillLines({ amounts, className }: { amounts: BillAmounts; classN
               <p className={cn('font-medium break-words', !line.available && 'text-muted-foreground')}>{line.name}</p>
               <p className="text-muted-foreground">
                 {!line.available ? (
-                  <>Not available · ordered {formatQuantity(line.ordered, line.unit)}</>
+                  <>
+                    Not available · ordered{' '}
+                    {line.orderedPieces ? formatPieces(line.orderedPieces) : formatQuantity(line.ordered, line.unit)}
+                  </>
                 ) : (
                   <>
                     {formatQuantity(line.packed, line.unit)}
                     {line.unitPrice !== null ? ` × ${formatPeso(line.unitPrice)}` : ' · no price this week'}
-                    {line.changed && ` · ordered ${formatQuantity(line.ordered, line.unit)}`}
+                    {line.orderedPieces
+                      ? ` (ordered ${formatPieces(line.orderedPieces)})`
+                      : line.changed && ` · ordered ${formatQuantity(line.ordered, line.unit)}`}
                   </>
                 )}
               </p>

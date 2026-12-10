@@ -138,11 +138,12 @@ async function PackOrder({ params }: Pick<Props, 'params'>) {
       {note}
       <PackingForm
         orderId={order.id}
-        lines={order.lines.map(({ quantity, packedQuantity, item }) => ({
+        lines={order.lines.map(({ quantity, orderedPieces, packedQuantity, item }) => ({
           itemId: item.id,
           name: item.name,
           unit: item.unit,
           ordered: quantity.toString(),
+          orderedPieces,
           packed: (packedQuantity ?? quantity).toString(),
           unitPrice: prices.get(item.id)?.toFixed(2) ?? null,
           photoUrl: photoUrl(item.photoKey),

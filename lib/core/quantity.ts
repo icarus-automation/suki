@@ -9,6 +9,12 @@ import type { DecimalValue } from './money'
 /** How finely each unit is ordered: quarter kilos, whole pieces and whole trays. */
 export const QUANTITY_STEP: Record<Unit, string> = { kg: '0.25', piece: '1', tray: '1' }
 
+/**
+ * How finely each unit is packed: kilos as the scale weighs them, to the gram (3 decimals,
+ * as stored), and pieces and trays whole.
+ */
+export const PACKED_STEP: Record<Unit, string> = { kg: '0.001', piece: '1', tray: '1' }
+
 const PLURAL: Record<Unit, string> = { kg: 'kg', piece: 'pieces', tray: 'trays' }
 
 /** The most of one item a single order can ask for. */
@@ -25,36 +31,38 @@ export type QuantityUse = 'order' | 'pack'
 
 const VERB: Record<QuantityUse, string> = { order: 'Order', pack: 'Pack' }
 
+/** What to say when kilos are not in the right steps, or not a number at all. */
+const KG_ERRORS: Record<QuantityUse, { steps: string; format: string }> = {
+  order: { steps: 'Order kilos in steps of 0.25, like 0.5 or 1.75.', format: 'Enter kilos like 0.25 or 1.5.' },
+  pack: { steps: 'Enter kilos with up to 3 decimals, like 0.65 or 1.125.', format: 'Enter kilos like 0.65 or 1.125.' },
+}
+
 /**
  * Reads a quantity as typed. Blank counts as zero, which means the item is not ordered.
- * kg must be a multiple of 0.25; pieces and trays must be whole. Packed amounts follow
- * the same steps as ordered ones.
+ * Ordered kg must be a multiple of 0.25; packed kg are the scale's weight, to the gram
+ * (up to 3 decimals). Pieces and trays are whole either way.
  */
 export function parseQuantity(text: string, unit: Unit, use: QuantityUse = 'order'): ParsedQuantity {
   const trimmed = text.trim()
   if (trimmed === '') return { ok: true, quantity: new Decimal(0) }
   if (!PLAIN_DECIMAL.test(trimmed)) {
-    return { ok: false, error: unit === 'kg' ? 'Enter kilos like 0.25 or 1.5.' : 'Enter a whole number.' }
+    return { ok: false, error: unit === 'kg' ? KG_ERRORS[use].format : 'Enter a whole number.' }
   }
   const quantity = new Decimal(trimmed)
   if (quantity.greaterThan(MAX_QUANTITY)) {
     return { ok: false, error: `You can ${use} up to ${formatQuantity(MAX_QUANTITY, unit)}.` }
   }
-  if (!quantity.mod(QUANTITY_STEP[unit]).isZero()) {
-    return {
-      ok: false,
-      error:
-        unit === 'kg'
-          ? `${VERB[use]} kilos in steps of 0.25, like 0.5 or 1.75.`
-          : `${VERB[use]} whole ${PLURAL[unit]}.`,
-    }
+  const step = use === 'pack' ? PACKED_STEP : QUANTITY_STEP
+  if (!quantity.mod(step[unit]).isZero()) {
+    return { ok: false, error: unit === 'kg' ? KG_ERRORS[use].steps : `${VERB[use]} whole ${PLURAL[unit]}.` }
   }
   return { ok: true, quantity }
 }
 
 /**
- * One step up or down from `text`, for the stepper buttons. A quantity between two
- * steps (or not a number) moves to the nearest step in that direction. Never below
+ * One step up or down from `text`, for the stepper buttons, in ordering steps (0.25 kg,
+ * whole pieces and trays) also when packing. A quantity between two steps, like a weighed
+ * 0.65 kg (or not a number), moves to the nearest step in that direction. Never below
  * zero or above the maximum.
  */
 export function stepQuantity(text: string, unit: Unit, direction: 1 | -1): string {

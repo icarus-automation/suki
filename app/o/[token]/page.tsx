@@ -3,12 +3,13 @@ import { notFound } from 'next/navigation'
 import { Suspense, type ReactNode } from 'react'
 import { CarrotIcon, ClockIcon, LinkIcon, LockIcon, ShoppingBasketIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
-import { OrderForm } from '@/components/order-form'
+import { OrderForm, PIECE_ESTIMATE_NOTE } from '@/components/order-form'
 import { OrderLines } from '@/components/order-lines'
 import { Skeleton } from '@/components/ui/skeleton'
 import { prisma } from '@/lib/core/db'
 import { formatPeso } from '@/lib/core/money'
-import { estimateTotal } from '@/lib/orders/orders'
+import { estimateTotal, savedOrder } from '@/lib/orders/orders'
+import { pieceGrams } from '@/lib/items/pieces'
 import { photoUrl } from '@/lib/core/r2'
 import { isSukiToken } from '@/lib/suki/suki-token'
 import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
@@ -58,7 +59,10 @@ async function SukiOrder({ params }: Pick<PageProps<'/o/[token]'>, 'params'>) {
       cutoffAt: true,
       prices: {
         orderBy: { item: { name: 'asc' } },
-        select: { unitPrice: true, item: { select: { id: true, name: true, unit: true, photoKey: true } } },
+        select: {
+          unitPrice: true,
+          item: { select: { id: true, name: true, unit: true, gramsPerPiece: true, photoKey: true } },
+        },
       },
       orders: {
         where: { sukiId: suki.id },
@@ -66,7 +70,12 @@ async function SukiOrder({ params }: Pick<PageProps<'/o/[token]'>, 'params'>) {
           note: true,
           lines: {
             orderBy: { item: { name: 'asc' } },
-            select: { quantity: true, item: { select: { id: true, name: true, unit: true, photoKey: true } } },
+            select: {
+              itemId: true,
+              quantity: true,
+              orderedPieces: true,
+              item: { select: { id: true, name: true, unit: true, photoKey: true } },
+            },
           },
         },
       },
@@ -93,14 +102,16 @@ async function SukiOrder({ params }: Pick<PageProps<'/o/[token]'>, 'params'>) {
 
   if (!open) {
     const priceByItem = new Map(week.prices.map((price) => [price.item.id, price.unitPrice]))
-    const lines = (order?.lines ?? []).map(({ quantity, item }) => ({
+    const lines = (order?.lines ?? []).map(({ quantity, orderedPieces, item }) => ({
       itemId: item.id,
       name: item.name,
       unit: item.unit,
       quantity,
+      orderedPieces,
       unitPrice: priceByItem.get(item.id) ?? null,
       photoUrl: photoUrl(item.photoKey),
     }))
+    const hasPieces = lines.some((line) => line.orderedPieces !== null)
     return (
       <div className="pb-6">
         <Heading name={suki.name} cutoffAt={week.cutoffAt} />
@@ -122,7 +133,7 @@ async function SukiOrder({ params }: Pick<PageProps<'/o/[token]'>, 'params'>) {
                 <span className="text-lg font-semibold tabular-nums">{formatPeso(estimateTotal(lines))}</span>
               </div>
             </section>
-            <p className="mt-2 px-1 text-muted-foreground">{ESTIMATE_NOTE}</p>
+            <p className="mt-2 px-1 text-muted-foreground">{hasPieces ? PIECE_ESTIMATE_NOTE : ESTIMATE_NOTE}</p>
           </>
         ) : (
           <EmptyState
@@ -158,14 +169,10 @@ async function SukiOrder({ params }: Pick<PageProps<'/o/[token]'>, 'params'>) {
             name: item.name,
             unit: item.unit,
             unitPrice: unitPrice.toFixed(2),
+            gramsPerPiece: pieceGrams(item),
             photoUrl: photoUrl(item.photoKey),
           }))}
-          saved={
-            order && {
-              quantities: Object.fromEntries(order.lines.map((line) => [line.item.id, line.quantity.toString()])),
-              note: order.note ?? '',
-            }
-          }
+          saved={order && savedOrder(order)}
           save={saveSukiOrder.bind(null, token)}
           savedMessage="Order saved"
         />

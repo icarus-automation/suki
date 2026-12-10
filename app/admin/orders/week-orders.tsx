@@ -14,6 +14,7 @@ import { prisma } from '@/lib/core/db'
 import { formatPeso, lineTotal, sumLines, type DecimalValue } from '@/lib/core/money'
 import { estimateTotal } from '@/lib/orders/orders'
 import { formatQuantity } from '@/lib/core/quantity'
+import { formatPieces } from '@/lib/items/pieces'
 import { photoUrl } from '@/lib/core/r2'
 import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
 import { cn } from '@/lib/core/utils'
@@ -30,7 +31,10 @@ type ItemTotal = {
   photoKey: string | null
   /** Null when the item is no longer on sale this week. */
   unitPrice: DecimalValue | null
+  /** Ordered by the piece lines count at their estimated kg. */
   quantity: Decimal
+  /** Pieces ordered by the piece, part of `quantity` as their estimated kg. */
+  pieces: number
 }
 
 /**
@@ -52,7 +56,7 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
             pahabol: true,
             packedAt: true,
             updatedAt: true,
-            lines: { orderBy: { item: { name: 'asc' } }, select: { quantity: true, item } },
+            lines: { orderBy: { item: { name: 'asc' } }, select: { quantity: true, orderedPieces: true, item } },
           },
         },
       },
@@ -74,11 +78,12 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
   const ordered = allSuki.flatMap((suki) => {
     const order = orderBySuki.get(suki.id)
     if (!order) return []
-    const lines = order.lines.map(({ quantity, item }) => ({
+    const lines = order.lines.map(({ quantity, orderedPieces, item }) => ({
       itemId: item.id,
       name: item.name,
       unit: item.unit,
       quantity,
+      orderedPieces,
       unitPrice: priceByItem.get(item.id) ?? null,
     }))
     return [{ suki, order, lines, total: estimateTotal(lines) }]
@@ -89,12 +94,16 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
 
   // Every item on sale, plus any ordered item since taken off sale.
   const totals = new Map<string, ItemTotal>(
-    week.prices.map(({ item, unitPrice }) => [item.id, { ...item, unitPrice, quantity: new Decimal(0) }]),
+    week.prices.map(({ item, unitPrice }) => [item.id, { ...item, unitPrice, quantity: new Decimal(0), pieces: 0 }]),
   )
   for (const { lines } of week.orders) {
-    for (const { quantity, item } of lines) {
-      const total = totals.get(item.id) ?? { ...item, unitPrice: null, quantity: new Decimal(0) }
-      totals.set(item.id, { ...total, quantity: total.quantity.plus(quantity) })
+    for (const { quantity, orderedPieces, item } of lines) {
+      const total = totals.get(item.id) ?? { ...item, unitPrice: null, quantity: new Decimal(0), pieces: 0 }
+      totals.set(item.id, {
+        ...total,
+        quantity: total.quantity.plus(quantity),
+        pieces: total.pieces + (orderedPieces ?? 0),
+      })
     }
   }
   const itemTotals = [...totals.values()].sort((a, b) => a.name.localeCompare(b.name))
@@ -188,9 +197,14 @@ export async function WeekOrders({ weekId }: { weekId: string }) {
                 return (
                   <li key={total.id} className="flex items-center gap-3 px-4 py-3">
                     <ItemThumb name={total.name} photoUrl={photoUrl(total.photoKey)} />
-                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 font-medium break-words">
-                      {total.name}
-                      {total.unitPrice === null && <Badge variant="outline">Not on sale</Badge>}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2 font-medium break-words">
+                        {total.name}
+                        {total.unitPrice === null && <Badge variant="outline">Not on sale</Badge>}
+                      </span>
+                      {total.pieces > 0 && (
+                        <span className="block text-muted-foreground">Includes {formatPieces(total.pieces)} est.</span>
+                      )}
                     </span>
                     <span className="text-right whitespace-nowrap tabular-nums">
                       <span className={cn('block font-semibold', none && 'font-normal text-muted-foreground')}>

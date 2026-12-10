@@ -15,17 +15,20 @@ enum Unit {
 
 /// Something the owner sells. Price is not stored here: it changes weekly (see WeekPrice).
 model Item {
-  id           String            @id @default(cuid())
-  name         String            @unique
-  unit         Unit
-  active       Boolean           @default(true)
+  id            String            @id @default(cuid())
+  name          String            @unique
+  unit          Unit
+  active        Boolean           @default(true)
   /// Object key of the item's photo in the R2 bucket, e.g. "items/<uuid>.webp". Null: no photo.
-  photoKey     String?
-  createdAt    DateTime          @default(now()) @db.Timestamptz
-  updatedAt    DateTime          @updatedAt @db.Timestamptz
-  prices       WeekPrice[]
-  orderLines   OrderLine[]
-  replacements ReplacementLine[]
+  photoKey      String?
+  /// kg items only: the owner's estimate of one piece's weight, in whole grams. Set, suki may
+  /// order the item by the piece (lib/items/pieces.ts). Null: ordered by the kilo only.
+  gramsPerPiece Int?
+  createdAt     DateTime          @default(now()) @db.Timestamptz
+  updatedAt     DateTime          @updatedAt @db.Timestamptz
+  prices        WeekPrice[]
+  orderLines    OrderLine[]
+  replacements  ReplacementLine[]
 }
 
 /// One Thursday-to-Tuesday ordering cycle. Orders close at cutoffAt (stored in UTC).
@@ -95,10 +98,13 @@ model OrderLine {
   orderId        String
   itemId         String
   /// In the item's unit: kg in steps of 0.25, pieces and trays whole (lib/core/quantity.ts).
+  /// For a kg item ordered by the piece: the estimated kg, as worked out when the order was saved.
   quantity       Decimal  @db.Decimal(10, 3)
-  /// How much was actually packed, in the same steps, when it differs from `quantity`.
-  /// Null: packed as ordered. 0: not available. The bill uses this amount.
+  /// How much was actually packed when it differs from `quantity`: kg weighed to the gram,
+  /// pieces and trays whole. Null: packed as ordered. 0: not available. The bill uses this amount.
   packedQuantity Decimal? @db.Decimal(10, 3)
+  /// For a kg item ordered by the piece: how many pieces. Null: ordered in the item's unit.
+  orderedPieces  Int?
   order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   item           Item     @relation(fields: [itemId], references: [id])
 
@@ -112,7 +118,8 @@ model ReplacementLine {
   id        String   @id @default(cuid())
   orderId   String
   itemId    String
-  /// In the item's unit, in the same steps as an order line. Always above zero.
+  /// In the item's unit, as a packed amount: kg weighed to the gram, pieces and trays whole.
+  /// Always above zero.
   quantity  Decimal  @db.Decimal(10, 3)
   /// Shown to the suki on the bill, e.g. "For the eggplant".
   note      String

@@ -10,8 +10,10 @@ export type BillLineSource = {
   itemId: string
   name: string
   unit: Unit
-  /** The ordered quantity. */
+  /** The ordered quantity: for a line ordered by the piece, their estimated kg. */
   quantity: DecimalValue
+  /** For a kg item ordered by the piece: how many pieces. Null otherwise. */
+  orderedPieces: number | null
   /** The packed quantity when it differs from the ordered one; null when packed as ordered. */
   packedQuantity: DecimalValue | null
   /** That week's price per unit, or null if the item has no price that week. */
@@ -32,6 +34,8 @@ export type BillLine = {
   name: string
   unit: Unit
   ordered: Decimal
+  /** Ordered by the piece: how many. Its `ordered` kg is only their estimate. */
+  orderedPieces: number | null
   packed: Decimal
   unitPrice: Decimal | null
   /** Packed quantity × price, rounded to the centavo. ₱0.00 when not available or unpriced. */
@@ -66,7 +70,8 @@ export function packedQuantity(line: { quantity: DecimalValue; packedQuantity: D
 
 /**
  * The bill for an order: each line at its packed quantity × that week's price, rounded to
- * the centavo; replacement lines at ₱0.00; and the total of the rounded lines.
+ * the centavo; replacement lines at ₱0.00; and the total of the rounded lines. A line
+ * ordered by the piece is billed on the kg actually packed, never on its estimate alone.
  */
 export function computeBill(
   lines: readonly BillLineSource[],
@@ -81,6 +86,7 @@ export function computeBill(
       name: line.name,
       unit: line.unit,
       ordered,
+      orderedPieces: line.orderedPieces,
       packed,
       unitPrice,
       total: unitPrice === null ? new Decimal(0) : lineTotal(packed, unitPrice),

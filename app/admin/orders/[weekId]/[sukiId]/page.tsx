@@ -13,6 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { requireOwner } from '@/lib/core/auth'
 import { prisma } from '@/lib/core/db'
 import { photoUrl } from '@/lib/core/r2'
+import { pieceGrams } from '@/lib/items/pieces'
+import { savedOrder } from '@/lib/orders/orders'
 import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
 import { saveOwnerOrder } from '../../../actions'
 import { WeekStatus } from '../../../week-status'
@@ -42,7 +44,10 @@ async function EditOrder({ params }: Pick<Props, 'params'>) {
         cutoffAt: true,
         prices: {
           orderBy: { item: { name: 'asc' } },
-          select: { unitPrice: true, item: { select: { id: true, name: true, unit: true, photoKey: true } } },
+          select: {
+            unitPrice: true,
+            item: { select: { id: true, name: true, unit: true, gramsPerPiece: true, photoKey: true } },
+          },
         },
       },
     }),
@@ -58,7 +63,10 @@ async function EditOrder({ params }: Pick<Props, 'params'>) {
             note: true,
             pahabol: true,
             packedAt: true,
-            lines: { orderBy: { item: { name: 'asc' } }, select: { itemId: true, quantity: true, item: { select: { name: true, unit: true } } } },
+            lines: {
+              orderBy: { item: { name: 'asc' } },
+              select: { itemId: true, quantity: true, orderedPieces: true, item: { select: { name: true, unit: true } } },
+            },
           },
         },
       },
@@ -135,6 +143,7 @@ async function EditOrder({ params }: Pick<Props, 'params'>) {
               name: line.item.name,
               unit: line.item.unit,
               quantity: line.quantity,
+              orderedPieces: line.orderedPieces,
               unitPrice: priceByItem.get(line.itemId) ?? null,
             }))}
           />
@@ -163,14 +172,10 @@ async function EditOrder({ params }: Pick<Props, 'params'>) {
           name: item.name,
           unit: item.unit,
           unitPrice: unitPrice.toFixed(2),
+          gramsPerPiece: pieceGrams(item),
           photoUrl: photoUrl(item.photoKey),
         }))}
-        saved={
-          order && {
-            quantities: Object.fromEntries(order.lines.map((line) => [line.itemId, line.quantity.toString()])),
-            note: order.note ?? '',
-          }
-        }
+        saved={order && savedOrder(order)}
         save={saveOwnerOrder.bind(null, suki.id)}
         savedMessage={open ? 'Order saved' : 'Order saved as pahabol'}
         barClassName="bottom-3 mx-0 rounded-lg border shadow-md"

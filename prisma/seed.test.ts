@@ -1,6 +1,7 @@
 import { TZDate } from '@date-fns/tz'
 import { describe, expect, it } from 'vitest'
 import { parseQuantity } from '@/lib/core/quantity'
+import { parseGramsPerPiece } from '@/lib/items/pieces'
 import { MANILA } from '@/lib/core/time'
 import { DEMO_ITEMS, DEMO_ORDERS, DEMO_SUKI, LATEST_DEMO_HOUR, WEEK_CREATED_AT, demoTimeline } from './demo-data'
 import { seedTargetProblem } from './seed-guard'
@@ -121,6 +122,39 @@ describe('the demo data', () => {
     ])
   })
 
+  it('sets grams per piece on several kg items, and on no other unit', () => {
+    const withGrams = DEMO_ITEMS.filter((item) => item.gramsPerPiece !== undefined)
+    expect(withGrams.length).toBeGreaterThanOrEqual(3)
+    for (const item of withGrams) {
+      expect(item.unit, item.name).toBe('kg')
+      expect(parseGramsPerPiece(String(item.gramsPerPiece)), item.name).toEqual({ ok: true, grams: item.gramsPerPiece })
+    }
+    expect(DEMO_ITEMS.some((item) => item.unit === 'kg' && item.gramsPerPiece === undefined)).toBe(true)
+  })
+
+  it('orders by the piece only kg items with grams per piece, in whole pieces', () => {
+    for (const order of DEMO_ORDERS) {
+      for (const [name, pieces] of Object.entries(order.pieces ?? {})) {
+        const item = itemByName.get(name)
+        expect(item?.unit, name).toBe('kg')
+        expect(item?.gramsPerPiece, name).toBeDefined()
+        expect(parseQuantity(pieces, 'piece').ok, `${order.suki}: ${pieces} ${name}`).toBe(true)
+        // Each item is ordered one way, by the kilo or by the piece.
+        expect(Object.keys(order.lines)).not.toContain(name)
+      }
+    }
+  })
+
+  it('orders by the piece in both weeks, and weighs one such line at packing', () => {
+    for (const week of [lastWeek, thisWeek]) {
+      expect(week.some((order) => Object.keys(order.pieces ?? {}).length > 0)).toBe(true)
+    }
+    const weighed = lastWeek.flatMap((order) =>
+      Object.keys(order.pieces ?? {}).filter((name) => order.packing?.changes?.[name] !== undefined),
+    )
+    expect(weighed.length).toBeGreaterThanOrEqual(1)
+  })
+
   it('orders, packs and replaces only defined items, in their unit’s steps', () => {
     for (const order of DEMO_ORDERS) {
       const amounts = [
@@ -133,15 +167,17 @@ describe('the demo data', () => {
         expect(item, name).toBeDefined()
         expect(parseQuantity(quantity, item!.unit, use).ok, `${order.suki}: ${quantity} ${name}`).toBe(true)
       }
-      for (const name of Object.keys(order.packing?.changes ?? {})) expect(Object.keys(order.lines)).toContain(name)
+      const ordered = [...Object.keys(order.lines), ...Object.keys(order.pieces ?? {})]
+      for (const name of Object.keys(order.packing?.changes ?? {})) expect(ordered).toContain(name)
     }
   })
 
   it('has every last-week order packed, four paid, one pahabol, and each packing case', () => {
     expect(new Set(lastWeek.map((order) => order.suki)).size).toBe(5)
     for (const order of lastWeek) {
-      expect(Object.keys(order.lines).length).toBeGreaterThanOrEqual(3)
-      expect(Object.keys(order.lines).length).toBeLessThanOrEqual(6)
+      const items = Object.keys(order.lines).length + Object.keys(order.pieces ?? {}).length
+      expect(items).toBeGreaterThanOrEqual(3)
+      expect(items).toBeLessThanOrEqual(6)
       expect(order.packing).toBeDefined()
     }
     expect(lastWeek.filter((order) => order.packing?.paidAt !== undefined)).toHaveLength(4)

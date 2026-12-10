@@ -1,19 +1,42 @@
 import { z } from 'zod'
 import { Unit } from '@/generated/prisma/enums'
+import { parseGramsPerPiece } from '@/lib/items/pieces'
 
 // Shared by the admin forms (client) and their server actions.
 
 export const UNITS = Object.values(Unit)
 
-export type ItemRow = { id: string; name: string; unit: Unit; active: boolean; photoUrl: string | null }
+export type ItemRow = {
+  id: string
+  name: string
+  unit: Unit
+  active: boolean
+  gramsPerPiece: number | null
+  photoUrl: string | null
+}
 
-export const itemSchema = z.object({
-  name: z.string().trim().min(1, 'Enter a name.').max(80, 'Keep the name under 80 characters.'),
-  unit: z.enum(Unit),
-  active: z.boolean(),
-})
+export const itemSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter a name.').max(80, 'Keep the name under 80 characters.'),
+    unit: z.enum(Unit),
+    active: z.boolean(),
+    /** kg items only: estimated grams per piece, as typed. Blank for none. Ignored for other units. */
+    gramsPerPiece: z.string().max(20),
+  })
+  .superRefine((item, context) => {
+    if (item.unit !== 'kg') return
+    const grams = parseGramsPerPiece(item.gramsPerPiece)
+    if (!grams.ok) context.addIssue({ code: 'custom', path: ['gramsPerPiece'], message: grams.error })
+  })
 
 export type ItemInput = z.infer<typeof itemSchema>
+
+/** The grams per piece to store for a checked item: null when blank, and always for items not sold by the kg. */
+export function itemGramsPerPiece(item: ItemInput): number | null {
+  if (item.unit !== 'kg') return null
+  const grams = parseGramsPerPiece(item.gramsPerPiece)
+  return grams.ok ? grams.grams : null
+}
 
 /**
  * The item form as sent to saveItem: the item's fields, plus `photo` (a new photo file)
@@ -24,6 +47,7 @@ export function itemFormData(input: ItemInput, photo: { replace: File } | 'remov
   data.set('name', input.name)
   data.set('unit', input.unit)
   data.set('active', String(input.active))
+  data.set('gramsPerPiece', input.gramsPerPiece)
   if (photo === 'remove') data.set('removePhoto', 'true')
   else if (photo !== 'keep') data.set('photo', photo.replace)
   return data

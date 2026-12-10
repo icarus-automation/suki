@@ -3,7 +3,15 @@ import { computeBill, unpricedLines, type BillLineSource } from './bills'
 import { formatPeso } from '../core/money'
 
 function line(overrides: Partial<BillLineSource> & Pick<BillLineSource, 'itemId'>): BillLineSource {
-  return { name: overrides.itemId, unit: 'kg', quantity: '1', packedQuantity: null, unitPrice: '10.00', ...overrides }
+  return {
+    name: overrides.itemId,
+    unit: 'kg',
+    quantity: '1',
+    orderedPieces: null,
+    packedQuantity: null,
+    unitPrice: '10.00',
+    ...overrides,
+  }
 }
 
 describe('computeBill', () => {
@@ -51,6 +59,29 @@ describe('computeBill', () => {
     expect(withReplacement.replacements[0].total.toFixed(2)).toBe('0.00')
     expect(withReplacement.replacements[0].quantity.toString()).toBe('0.5')
     expect(withReplacement.total.toFixed(2)).toBe(computeBill(lines).total.toFixed(2))
+  })
+
+  it('bills a weighed 0.65 kg exactly', () => {
+    const bill = computeBill([line({ itemId: 'garlic', quantity: '0.25', packedQuantity: '0.65', unitPrice: '165.50' })])
+    // 0.65 × 165.50 = 107.575 → 107.58
+    expect(bill.lines[0].total.toFixed(2)).toBe('107.58')
+  })
+
+  it('bills a line ordered by the piece on the kg packed, not the estimate', () => {
+    // 3 pieces, estimated 0.54 kg; 0.615 kg weighed.
+    const bill = computeBill([
+      line({ itemId: 'ampalaya', quantity: '0.54', orderedPieces: 3, packedQuantity: '0.615', unitPrice: '130.00' }),
+    ])
+    expect(bill.lines[0]).toMatchObject({ orderedPieces: 3, changed: true, available: true })
+    expect(bill.lines[0].packed.toString()).toBe('0.615')
+    // 0.615 × 130.00 = 79.95, not the estimated 0.54 × 130.00 = 70.20.
+    expect(bill.total.toFixed(2)).toBe('79.95')
+  })
+
+  it('bills a line ordered by the piece at its estimate when packed as estimated', () => {
+    const bill = computeBill([line({ itemId: 'ampalaya', quantity: '0.54', orderedPieces: 3, unitPrice: '130.00' })])
+    expect(bill.lines[0]).toMatchObject({ orderedPieces: 3, changed: false })
+    expect(bill.total.toFixed(2)).toBe('70.20')
   })
 
   it('bills a line with no price this week at ₱0.00, and reports it', () => {

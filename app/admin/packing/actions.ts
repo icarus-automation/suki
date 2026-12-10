@@ -41,7 +41,15 @@ export async function savePacking(orderId: string, input: PackingInput, markPack
     select: {
       weekId: true,
       packedAt: true,
-      lines: { select: { itemId: true, quantity: true, packedQuantity: true, item: { select: { name: true, unit: true } } } },
+      lines: {
+        select: {
+          itemId: true,
+          quantity: true,
+          orderedPieces: true,
+          packedQuantity: true,
+          item: { select: { name: true, unit: true } },
+        },
+      },
     },
   })
   if (!order) return { ok: false, error: 'This order no longer exists.' }
@@ -67,6 +75,7 @@ export async function savePacking(orderId: string, input: PackingInput, markPack
         name: line.item.name,
         unit: line.item.unit,
         quantity: line.quantity,
+        orderedPieces: line.orderedPieces,
         packedQuantity: newPacked.has(line.itemId) ? (newPacked.get(line.itemId) ?? null) : line.packedQuantity,
         unitPrice: prices.get(line.itemId) ?? null,
       })),

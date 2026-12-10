@@ -10,9 +10,16 @@ import { deletePhoto, newPhotoKey, uploadPhoto } from '@/lib/core/r2'
 import { saveOrder, weekForOrder } from '@/lib/orders/save-order'
 import { newSukiToken } from '@/lib/suki/suki-token'
 import { formatManila, isOrderingOpen, nextCutoff } from '@/lib/core/time'
-import { itemSchema, sukiSchema, weekPricesSchema, type SukiInput, type WeekPricesInput } from './schemas'
+import {
+  itemGramsPerPiece,
+  itemSchema,
+  sukiSchema,
+  weekPricesSchema,
+  type SukiInput,
+  type WeekPricesInput,
+} from './schemas'
 
-export type ActionResult = { ok: true } | { ok: false; error: string; field?: 'name' | 'photo' }
+export type ActionResult = { ok: true } | { ok: false; error: string; field?: 'name' | 'photo' | 'gramsPerPiece' }
 
 /** Creating a week: its id, so the page can go to its prices. */
 export type CreateWeekResult = { ok: true; weekId: string } | { ok: false; error: string }
@@ -54,6 +61,8 @@ export async function createNextWeek(): Promise<CreateWeekResult> {
 /**
  * Creates an item, or updates it when `id` is given. `form` is built by itemFormData:
  * the item's fields, plus a new photo to upload or a request to remove the current one.
+ * Grams per piece are kept only for an item sold by the kg. Changing them leaves orders
+ * already saved as they are: each keeps the estimate it was saved with.
  */
 export async function saveItem(id: string | null, form: FormData): Promise<ActionResult> {
   await requireOwner()
@@ -62,9 +71,15 @@ export async function saveItem(id: string | null, form: FormData): Promise<Actio
     name: form.get('name'),
     unit: form.get('unit'),
     active: form.get('active') === 'true',
+    gramsPerPiece: form.get('gramsPerPiece') ?? '',
   })
-  if (!parsed.success) return { ok: false, error: 'Check the item details and try again.' }
-  const data = parsed.data
+  if (!parsed.success) {
+    const gramsIssue = parsed.error.issues.find((issue) => issue.path[0] === 'gramsPerPiece')
+    if (gramsIssue) return { ok: false, error: gramsIssue.message, field: 'gramsPerPiece' }
+    return { ok: false, error: 'Check the item details and try again.' }
+  }
+  const { name, unit, active } = parsed.data
+  const data = { name, unit, active, gramsPerPiece: itemGramsPerPiece(parsed.data) }
 
   // Everything is checked before anything is stored.
   const file = form.get('photo')

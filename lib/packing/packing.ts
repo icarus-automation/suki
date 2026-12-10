@@ -21,8 +21,9 @@ export type PackingResult =
   | { ok: false; error: string; problems?: Record<string, string> }
 
 /**
- * Reads a packed amount as typed: in the same steps as ordering (kg in 0.25, pieces and
- * trays whole), and 0 when the item is not available. Unlike an order, blank is not zero.
+ * Reads a packed amount as typed: kg as the scale weighs them, up to 3 decimals (0.65,
+ * 1.125), pieces and trays whole, and 0 when the item is not available. Unlike an order,
+ * blank is not zero. A line ordered by the piece is packed in kg like any kg line.
  */
 export function parsePackedQuantity(text: string, unit: Unit): ParsedQuantity {
   if (text.trim() === '') return { ok: false, error: 'Enter the amount packed, or 0 if not available.' }
@@ -79,7 +80,7 @@ export type ReplacementResult =
   | { ok: true }
   | { ok: false; error: string; field?: 'itemId' | 'quantity' | 'note' }
 
-/** Reads a replacement's quantity: like an ordered one, and above zero. */
+/** Reads a replacement's quantity: like a packed one (kg weighed to the gram), and above zero. */
 export function parseReplacementQuantity(text: string, unit: Unit): ParsedQuantity {
   const parsed = parseQuantity(text, unit, 'pack')
   if (parsed.ok && parsed.quantity.isZero()) return { ok: false, error: 'Enter how much you are adding.' }

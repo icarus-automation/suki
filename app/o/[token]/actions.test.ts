@@ -26,8 +26,8 @@ const week = {
   id: 'week-1',
   cutoffAt: new Date('2026-12-12T08:00:00.000Z'),
   prices: [
-    { itemId: 'carrots', item: { unit: 'kg' } },
-    { itemId: 'cabbage', item: { unit: 'piece' } },
+    { itemId: 'carrots', item: { unit: 'kg', gramsPerPiece: 110 } },
+    { itemId: 'cabbage', item: { unit: 'piece', gramsPerPiece: null } },
   ],
 }
 
@@ -59,8 +59,8 @@ describe('saveSukiOrder', () => {
     expect(where).toEqual({ weekId_sukiId: { weekId: 'week-1', sukiId: 'suki-1' } })
     // Quantities are sent as decimal strings, never floats.
     const lines = [
-      { itemId: 'carrots', quantity: '0.250', packedQuantity: null },
-      { itemId: 'cabbage', quantity: '2.000', packedQuantity: null },
+      { itemId: 'carrots', quantity: '0.250', orderedPieces: null, packedQuantity: null },
+      { itemId: 'cabbage', quantity: '2.000', orderedPieces: null, packedQuantity: null },
     ]
     expect(create).toEqual({
       weekId: 'week-1',
@@ -103,6 +103,16 @@ describe('saveSukiOrder', () => {
       },
     })
     expect(prisma.order.upsert).not.toHaveBeenCalled()
+  })
+
+  it('saves carrots ordered by the piece as their estimated kg', async () => {
+    vi.setSystemTime(manila(2026, 12, 10, 9, 0))
+
+    const byPiece = { ...order, quantities: { carrots: '10', cabbage: '' }, byPiece: ['carrots'] }
+    expect(await saveSukiOrder(TOKEN, byPiece)).toEqual({ ok: true, removed: false })
+    expect(prisma.order.upsert.mock.calls[0][0].create.lines).toEqual({
+      create: [{ itemId: 'carrots', quantity: '1.100', orderedPieces: 10, packedQuantity: null }],
+    })
   })
 
   it('removes the order when everything is zero before the cutoff', async () => {

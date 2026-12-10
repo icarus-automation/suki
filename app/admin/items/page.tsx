@@ -29,7 +29,7 @@ async function Items() {
   await requireOwner()
   const items = await prisma.item.findMany({
     orderBy: [{ active: 'desc' }, { name: 'asc' }],
-    select: { id: true, name: true, unit: true, active: true, photoKey: true },
+    select: { id: true, name: true, unit: true, active: true, gramsPerPiece: true, photoKey: true },
   })
   return (
     <ItemsTable items={items.map(({ photoKey, ...item }) => ({ ...item, photoUrl: photoUrl(photoKey) }))} />

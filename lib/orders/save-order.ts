@@ -1,14 +1,14 @@
 import 'server-only'
 import { Prisma } from '@/generated/prisma/client'
 import { prisma } from '../core/db'
-import { orderLines, savePolicy, type OrderEditor, type SaveOrderResult } from './orders'
+import { orderLines, sameAmount, savePolicy, type OrderEditor, type OrderItem, type SaveOrderResult } from './orders'
 import { formatManila } from '../core/time'
 
-/** A week as saving an order needs it: its cutoff, and the unit of each item on sale. */
+/** A week as saving an order needs it: its cutoff, and the unit (and grams per piece) of each item on sale. */
 export const weekForOrder = {
   id: true,
   cutoffAt: true,
-  prices: { select: { itemId: true, item: { select: { unit: true } } } },
+  prices: { select: { itemId: true, item: { select: { unit: true, gramsPerPiece: true } } } },
 } satisfies Prisma.WeekSelect
 
 export type WeekForOrder = Prisma.WeekGetPayload<{ select: typeof weekForOrder }>
@@ -29,7 +29,8 @@ const PACKED_ERROR: Record<OrderEditor, string> = {
  * Saving with nothing ordered removes the order. Whether `by` may save at `now`, and
  * every quantity, is checked here, on the server, whatever the form already checked.
  * A packed order cannot be changed until the owner reopens it. A line whose quantity
- * is unchanged keeps the amount the owner already packed for it.
+ * is unchanged keeps the amount the owner already packed for it. A line ordered by the
+ * piece stores the estimated kg at the item's grams per piece as of this save.
  */
 export async function saveOrder({
   by,
@@ -41,7 +42,7 @@ export async function saveOrder({
   by: OrderEditor
   week: WeekForOrder
   sukiId: string
-  input: { quantities: Record<string, string>; note: string | null }
+  input: { quantities: Record<string, string>; byPiece?: readonly string[]; note: string | null }
   now: Date
 }): Promise<SaveOrderResult> {
   const policy = savePolicy(by, week, now)
@@ -49,13 +50,18 @@ export async function saveOrder({
     return { ok: false, error: `Orders closed ${formatManila(week.cutoffAt)} (Manila time).` }
   }
 
-  const units = new Map(week.prices.map((price) => [price.itemId, price.item.unit]))
-  const checked = orderLines(input.quantities, units)
+  const items = new Map<string, OrderItem>(
+    week.prices.map(({ itemId, item }) => [itemId, { unit: item.unit, gramsPerPiece: item.gramsPerPiece ?? null }]),
+  )
+  const checked = orderLines(input.quantities, items, input.byPiece)
   if (!checked.ok) return { ok: false, error: 'Check the highlighted amounts.', problems: checked.problems }
 
   const existing = await prisma.order.findUnique({
     where: { weekId_sukiId: { weekId: week.id, sukiId } },
-    select: { packedAt: true, lines: { select: { itemId: true, quantity: true, packedQuantity: true } } },
+    select: {
+      packedAt: true,
+      lines: { select: { itemId: true, quantity: true, orderedPieces: true, packedQuantity: true } },
+    },
   })
   if (existing?.packedAt) return { ok: false, error: PACKED_ERROR[by] }
 
@@ -68,13 +74,19 @@ export async function saveOrder({
   // Quantities go to Postgres as decimal strings, never as JS numbers. A changed quantity
   // drops the packed amount, so the line is packed as newly ordered.
   const before = new Map(existing?.lines.map((line) => [line.itemId, line]))
-  const lines = checked.lines.map(({ itemId, quantity }) => {
-    const previous = before.get(itemId)
+  const lines = checked.lines.map((line) => {
+    const previous = before.get(line.itemId)
     const packedQuantity =
-      previous?.packedQuantity != null && quantity.equals(previous.quantity.toString())
+      previous?.packedQuantity != null &&
+      sameAmount({ quantity: previous.quantity.toString(), orderedPieces: previous.orderedPieces }, line)
         ? previous.packedQuantity.toFixed(3)
         : null
-    return { itemId, quantity: quantity.toFixed(3), packedQuantity }
+    return {
+      itemId: line.itemId,
+      quantity: line.quantity.toFixed(3),
+      orderedPieces: line.orderedPieces,
+      packedQuantity,
+    }
   })
   const write = () =>
     prisma.order.upsert({

@@ -4,13 +4,14 @@
 import 'dotenv/config'
 import type { Prisma } from '@/generated/prisma/client'
 import type { Unit } from '@/generated/prisma/enums'
-import { itemSchema, sukiSchema, weekPricesSchema } from '@/app/admin/schemas'
+import { itemGramsPerPiece, itemSchema, sukiSchema, weekPricesSchema } from '@/app/admin/schemas'
 import { newBillToken } from '@/lib/bills/bill-token'
 import { prisma } from '@/lib/core/db'
 import { formatPeso, sumLines } from '@/lib/core/money'
-import { orderInputSchema, orderLines, savePolicy } from '@/lib/orders/orders'
+import { orderInputSchema, orderLines, savePolicy, type OrderItem } from '@/lib/orders/orders'
 import { packedLines, parseReplacementQuantity, replacementInputSchema } from '@/lib/packing/packing'
 import { formatQuantity } from '@/lib/core/quantity'
+import { formatPieces } from '@/lib/items/pieces'
 import { newSukiToken } from '@/lib/suki/suki-token'
 import { supplierList } from '@/lib/supplier/supplier'
 import { formatManila, formatWeekRange } from '@/lib/core/time'
@@ -70,11 +71,14 @@ function named<T>(map: ReadonlyMap<string, T>, name: string): T {
  */
 async function insertDemo(tx: Tx, time: DemoTimeline) {
   const items = await tx.item.createManyAndReturn({
-    data: DEMO_ITEMS.map(({ name, unit }) => itemSchema.parse({ name, unit, active: true })),
-    select: { id: true, name: true, unit: true },
+    data: DEMO_ITEMS.map(({ name, unit, gramsPerPiece }) => {
+      const item = itemSchema.parse({ name, unit, active: true, gramsPerPiece: gramsPerPiece?.toString() ?? '' })
+      return { name: item.name, unit: item.unit, active: item.active, gramsPerPiece: itemGramsPerPiece(item) }
+    }),
+    select: { id: true, name: true, unit: true, gramsPerPiece: true },
   })
   const itemByName = new Map(items.map((item) => [item.name, item]))
-  const unitById = new Map<string, Unit>(items.map((item) => [item.id, item.unit]))
+  const itemById = new Map<string, OrderItem>(items.map((item) => [item.id, item]))
   // Item names to ids, for amounts given by item name.
   const byItemId = (amounts: Record<string, string>) =>
     Object.fromEntries(Object.entries(amounts).map(([name, amount]) => [named(itemByName, name).id, amount]))
@@ -122,10 +126,15 @@ async function insertDemo(tx: Tx, time: DemoTimeline) {
     // As saveOrder checks it: whether this editor may save then, and every quantity.
     const policy = savePolicy(demo.by, week, createdAt)
     if (!policy.allowed) throw fail(`a ${demo.by} cannot save it at ${createdAt.toISOString()}.`)
-    const input = orderInputSchema.parse({ weekId: week.id, quantities: byItemId(demo.lines), note: demo.note ?? '' })
-    const ordered = orderLines(input.quantities, unitById)
+    const input = orderInputSchema.parse({
+      weekId: week.id,
+      quantities: byItemId({ ...demo.lines, ...demo.pieces }),
+      byPiece: Object.keys(demo.pieces ?? {}).map((name) => named(itemByName, name).id),
+      note: demo.note ?? '',
+    })
+    const ordered = orderLines(input.quantities, itemById, input.byPiece)
     if (!ordered.ok) throw fail(JSON.stringify(ordered.problems))
-    const lines = ordered.lines.map((line) => ({ ...line, unit: named(unitById, line.itemId) }))
+    const lines = ordered.lines.map((line) => ({ ...line, unit: named(itemById, line.itemId).unit }))
 
     // As savePacking checks it: only packed amounts that differ from the order are stored.
     const packed = new Map<string, string | null>()
@@ -158,9 +167,10 @@ async function insertDemo(tx: Tx, time: DemoTimeline) {
         packedAt,
         // Amounts go to Postgres as decimal strings, never as JS numbers.
         lines: {
-          create: lines.map(({ itemId, quantity }) => ({
+          create: lines.map(({ itemId, quantity, orderedPieces }) => ({
             itemId,
             quantity: quantity.toFixed(3),
+            orderedPieces,
             packedQuantity: packed.get(itemId) ?? null,
           })),
         },
@@ -205,7 +215,8 @@ async function printSummary(
       bill.paidAt ? `paid ${formatManila(bill.paidAt)}` : 'unpaid',
       order.pahabol && 'pahabol',
       amounts.lines.some((line) => !line.available) && 'not available line',
-      amounts.lines.some((line) => line.available && line.changed) && 'packed amount changed',
+      amounts.lines.some((line) => line.available && line.changed && line.orderedPieces === null) && 'packed amount changed',
+      amounts.lines.some((line) => line.orderedPieces !== null) && 'ordered by the piece, billed as weighed',
       amounts.replacements.length > 0 && 'replacement',
     ].filter(Boolean)
     out.push(`  ${order.suki.name.padEnd(pad)}${formatPeso(amounts.total).padStart(11)}  /b/${bill.token}  ${marks.join(', ')}`)
@@ -221,18 +232,21 @@ async function printSummary(
         orderBy: { suki: { name: 'asc' } },
         select: {
           suki: { select: { name: true } },
-          lines: { select: { quantity: true, item: { select: { id: true, name: true, unit: true } } } },
+          lines: { select: { quantity: true, orderedPieces: true, item: { select: { id: true, name: true, unit: true } } } },
           replacements: { select: { quantity: true, item: { select: { id: true, name: true, unit: true } } } },
         },
       },
     },
   })
-  const source = ({ quantity, item }: { quantity: Prisma.Decimal; item: { id: string; name: string; unit: Unit } }) => ({
-    itemId: item.id,
-    name: item.name,
-    unit: item.unit,
+  const source = ({
     quantity,
-  })
+    orderedPieces,
+    item,
+  }: {
+    quantity: Prisma.Decimal
+    orderedPieces?: number | null
+    item: { id: string; name: string; unit: Unit }
+  }) => ({ itemId: item.id, name: item.name, unit: item.unit, quantity, orderedPieces })
   out.push(
     '',
     `This week, ${formatWeekRange(weeks.this.cutoffAt)}: orders open until ${formatManila(weeks.this.cutoffAt)} (Manila).`,
@@ -240,7 +254,10 @@ async function printSummary(
     ...supplierList(
       current.orders.flatMap((order) => order.lines.map(source)),
       current.orders.flatMap((order) => order.replacements.map(source)),
-    ).map((line) => `    ${line.name} — ${formatQuantity(line.total, line.unit)}`),
+    ).map(
+      (line) =>
+        `    ${line.name} — ${formatQuantity(line.total, line.unit)}${line.pieces > 0 ? ` (includes ${formatPieces(line.pieces)} est.)` : ''}`,
+    ),
     '',
     'Order links (no sign-in):',
     ...suki.map((row) => `  ${row.name.padEnd(pad)}/o/${row.token}`),

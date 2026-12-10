@@ -23,7 +23,17 @@ const columns = column.columns([
       </div>
     ),
   }),
-  column.accessor('unit', { header: 'Sold per', cell: (info) => info.getValue() }),
+  column.accessor('unit', {
+    header: 'Sold per',
+    cell: ({ row }) => (
+      <>
+        {row.original.unit}
+        {row.original.unit === 'kg' && row.original.gramsPerPiece !== null && (
+          <span className="text-muted-foreground"> · ≈ {row.original.gramsPerPiece} g per piece</span>
+        )}
+      </>
+    ),
+  }),
   column.accessor('active', {
     header: 'Status',
     cell: (info) =>

@@ -6,21 +6,24 @@ import { nextCutoff } from '@/lib/core/time'
 // Prices are sample values for the demo, not real ones. Quantities and prices are written
 // as typed into the app's forms; the seed checks them with the same rules the forms use.
 
-/** An item, and its price per unit in each of the two weeks. */
-export type DemoItem = { name: string; unit: Unit; lastWeekPrice: string; thisWeekPrice: string }
+/**
+ * An item, and its price per unit in each of the two weeks. A kg item with `gramsPerPiece`
+ * (a typical Philippine market piece, in grams) can also be ordered by the piece.
+ */
+export type DemoItem = { name: string; unit: Unit; lastWeekPrice: string; thisWeekPrice: string; gramsPerPiece?: number }
 
 export const DEMO_ITEMS: readonly DemoItem[] = [
-  { name: 'Ampalaya', unit: 'kg', lastWeekPrice: '120.00', thisWeekPrice: '130.00' },
+  { name: 'Ampalaya', unit: 'kg', lastWeekPrice: '120.00', thisWeekPrice: '130.00', gramsPerPiece: 200 },
   { name: 'Cabbage', unit: 'piece', lastWeekPrice: '65.00', thisWeekPrice: '65.00' },
-  { name: 'Carrots', unit: 'kg', lastWeekPrice: '110.00', thisWeekPrice: '110.00' },
-  { name: 'Eggplant', unit: 'kg', lastWeekPrice: '95.00', thisWeekPrice: '85.00' },
+  { name: 'Carrots', unit: 'kg', lastWeekPrice: '110.00', thisWeekPrice: '110.00', gramsPerPiece: 110 },
+  { name: 'Eggplant', unit: 'kg', lastWeekPrice: '95.00', thisWeekPrice: '85.00', gramsPerPiece: 125 },
   { name: 'Eggs, large', unit: 'tray', lastWeekPrice: '250.00', thisWeekPrice: '260.00' },
   { name: 'Garlic', unit: 'kg', lastWeekPrice: '165.50', thisWeekPrice: '165.50' },
   { name: 'Kalabasa', unit: 'kg', lastWeekPrice: '60.00', thisWeekPrice: '60.00' },
   { name: 'Pineapple', unit: 'piece', lastWeekPrice: '85.00', thisWeekPrice: '85.00' },
-  { name: 'Potatoes', unit: 'kg', lastWeekPrice: '95.00', thisWeekPrice: '95.00' },
+  { name: 'Potatoes', unit: 'kg', lastWeekPrice: '95.00', thisWeekPrice: '95.00', gramsPerPiece: 90 },
   { name: 'Red onions', unit: 'kg', lastWeekPrice: '150.00', thisWeekPrice: '140.00' },
-  { name: 'Tomatoes', unit: 'kg', lastWeekPrice: '80.00', thisWeekPrice: '92.50' },
+  { name: 'Tomatoes', unit: 'kg', lastWeekPrice: '80.00', thisWeekPrice: '92.50', gramsPerPiece: 100 },
   { name: 'Upo', unit: 'piece', lastWeekPrice: '55.00', thisWeekPrice: '55.00' },
 ]
 
@@ -44,12 +47,14 @@ export type DemoOrder = {
   by: OrderEditor
   at: number
   note?: string
-  /** The ordered quantity of each item. */
+  /** The ordered quantity of each item, in its unit. */
   lines: Record<string, string>
+  /** Items ordered by the piece, with how many: kg items with grams per piece only. */
+  pieces?: Record<string, string>
   /** Left out: not packed yet. */
   packing?: {
     at: number
-    /** Packed amounts that differ from the order. 0: not available. */
+    /** Packed amounts that differ from the order, kg as weighed. 0: not available. */
     changes?: Record<string, string>
     /** Free items added in place of ones that could not be had. Added before `at`. */
     replacements?: { item: string; quantity: string; note: string; at: number }[]
@@ -67,8 +72,8 @@ export const DEMO_ORDERS: readonly DemoOrder[] = [
     at: -50,
     note: 'Ripe tomatoes please, they are for sauce.',
     lines: { Tomatoes: '1', 'Red onions': '0.5', Garlic: '0.25', 'Eggs, large': '1', Cabbage: '1' },
-    // The tomatoes came out heavier than ordered.
-    packing: { at: 19, changes: { Tomatoes: '1.25' }, paidAt: 46 },
+    // The tomatoes came out heavier than ordered, weighed to the gram.
+    packing: { at: 19, changes: { Tomatoes: '1.18' }, paidAt: 46 },
   },
   {
     week: 'last',
@@ -105,8 +110,10 @@ export const DEMO_ORDERS: readonly DemoOrder[] = [
     suki: 'Han Bung Hi',
     by: 'suki',
     at: -6,
-    lines: { Cabbage: '2', Carrots: '0.5', Ampalaya: '0.25', Tomatoes: '0.75' },
-    packing: { at: 23 },
+    lines: { Cabbage: '2', Ampalaya: '0.25', Tomatoes: '0.75' },
+    // Five carrots, about 0.55 kg; the five packed weighed 0.585 kg, which is what the bill uses.
+    pieces: { Carrots: '5' },
+    packing: { at: 23, changes: { Carrots: '0.585' } },
   },
   {
     // Sent by message after orders closed, so the owner added it: a pahabol order.
@@ -125,6 +132,7 @@ export const DEMO_ORDERS: readonly DemoOrder[] = [
     by: 'suki',
     at: 142,
     lines: { Tomatoes: '1', 'Eggs, large': '1', Garlic: '0.25' },
+    pieces: { Ampalaya: '3' },
   },
   {
     week: 'this',
@@ -133,6 +141,7 @@ export const DEMO_ORDERS: readonly DemoOrder[] = [
     at: 146,
     note: 'After 5 PM again, thanks!',
     lines: { Tomatoes: '0.5', Potatoes: '1.5', 'Eggs, large': '1', Kalabasa: '1' },
+    pieces: { Carrots: '10' },
   },
 ]
 

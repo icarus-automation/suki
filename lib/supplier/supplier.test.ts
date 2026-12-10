@@ -32,6 +32,23 @@ describe('supplierList', () => {
     )
   })
 
+  it('counts lines ordered by the piece at their estimated kg, and their pieces', () => {
+    const list = supplierList(
+      [
+        { ...carrots, quantity: '1.100', orderedPieces: 10 },
+        { ...carrots, quantity: '0.500' },
+        { ...carrots, quantity: '0.330', orderedPieces: 3 },
+        { ...eggs, quantity: '1.000', orderedPieces: null },
+      ],
+      [{ ...carrots, quantity: '0.250' }],
+    )
+    expect(list.map((line) => [line.name, line.total.toString(), line.pieces])).toEqual([
+      ['Carrots', '2.18', 13],
+      ['Eggs', '1', 0],
+    ])
+    expect(supplierText(list)).toBe('Carrots — 2.18 kg\nEggs — 1 tray')
+  })
+
   it('is empty with no orders', () => {
     expect(supplierList([], [])).toEqual([])
     expect(supplierText([])).toBe('')

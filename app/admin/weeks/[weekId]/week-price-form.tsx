@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { saveWeekPrices } from '../../actions'
 import { weekPricesSchema, type ItemRow, type WeekPricesInput } from '../../schemas'
 
-type PricedItem = ItemRow & { price: string }
+type PricedItem = Omit<ItemRow, 'gramsPerPiece'> & { price: string }
 
 /** The week's prices, with its page header: saving them is the page's main action. */
 export function WeekPriceForm({

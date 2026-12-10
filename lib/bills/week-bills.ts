@@ -17,7 +17,7 @@ export const orderForBill = {
   bill: { select: { id: true, token: true, paidAt: true } },
   lines: {
     orderBy: { item: { name: 'asc' } },
-    select: { quantity: true, packedQuantity: true, item },
+    select: { quantity: true, orderedPieces: true, packedQuantity: true, item },
   },
   replacements: {
     orderBy: { createdAt: 'asc' },
@@ -29,11 +29,12 @@ export type OrderForBill = Prisma.OrderGetPayload<{ select: typeof orderForBill 
 
 /** The order's lines with that week's price for each item (`prices`: price by item id). */
 export function billLineSources(order: OrderForBill, prices: ReadonlyMap<string, DecimalValue>): BillLineSource[] {
-  return order.lines.map(({ quantity, packedQuantity, item }) => ({
+  return order.lines.map(({ quantity, orderedPieces, packedQuantity, item }) => ({
     itemId: item.id,
     name: item.name,
     unit: item.unit,
     quantity,
+    orderedPieces,
     packedQuantity,
     unitPrice: prices.get(item.id) ?? null,
   }))

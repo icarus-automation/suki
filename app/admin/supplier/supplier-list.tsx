@@ -9,6 +9,7 @@ import { ItemThumb } from '@/components/item-thumb'
 import { buttonVariants } from '@/components/ui/button'
 import { prisma } from '@/lib/core/db'
 import { formatQuantity } from '@/lib/core/quantity'
+import { formatPieces } from '@/lib/items/pieces'
 import { photoUrl } from '@/lib/core/r2'
 import { supplierList, supplierText, type SupplierSource } from '@/lib/supplier/supplier'
 import { formatWeekRange } from '@/lib/core/time'
@@ -16,8 +17,16 @@ import { WeekHeader } from '../week-pages'
 
 const item = { select: { id: true, name: true, unit: true, photoKey: true } } as const
 
-function toSource({ quantity, item }: { quantity: Prisma.Decimal; item: { id: string; name: string; unit: Unit } }): SupplierSource {
-  return { itemId: item.id, name: item.name, unit: item.unit, quantity }
+function toSource({
+  quantity,
+  orderedPieces,
+  item,
+}: {
+  quantity: Prisma.Decimal
+  orderedPieces?: number | null
+  item: { id: string; name: string; unit: Unit }
+}): SupplierSource {
+  return { itemId: item.id, name: item.name, unit: item.unit, quantity, orderedPieces }
 }
 
 /**
@@ -33,7 +42,7 @@ export async function SupplierList({ weekId }: { weekId: string }) {
       orders: {
         select: {
           pahabol: true,
-          lines: { select: { quantity: true, item } },
+          lines: { select: { quantity: true, orderedPieces: true, item } },
           replacements: { select: { quantity: true, item } },
         },
       },
@@ -100,6 +109,7 @@ export async function SupplierList({ weekId }: { weekId: string }) {
               <ItemThumb name={line.name} photoUrl={photoUrl(photoKeys.get(line.itemId) ?? null)} />
               <div className="min-w-0 flex-1">
                 <p className="font-medium break-words">{line.name}</p>
+                {line.pieces > 0 && <p className="text-muted-foreground">Includes {formatPieces(line.pieces)} est.</p>}
                 {!line.replacement.isZero() && (
                   <p className="text-muted-foreground">
                     Includes {formatQuantity(line.replacement, line.unit)} for replacements
@@ -113,7 +123,9 @@ export async function SupplierList({ weekId }: { weekId: string }) {
           ))}
         </ul>
         <p className="px-1 text-muted-foreground">
-          These totals follow what was ordered, not what was packed. Copy as text puts one item on each line for Messenger.
+          These totals follow what was ordered, not what was packed.
+          {list.some((line) => line.pieces > 0) && ' Items ordered by the piece count at their estimated weight.'} Copy
+          as text puts one item on each line for Messenger.
         </p>
       </section>
     </>

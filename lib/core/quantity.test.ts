@@ -23,6 +23,44 @@ describe('parseQuantity: kg in steps of 0.25', () => {
   })
 })
 
+describe('parseQuantity: packed kg are weighed to the gram', () => {
+  function pack(text: string, unit: 'kg' | 'piece' | 'tray' = 'kg') {
+    const result = parseQuantity(text, unit, 'pack')
+    return result.ok ? result.quantity.toString() : { error: result.error }
+  }
+
+  it.each([
+    ['0.65', '0.65'],
+    ['1.125', '1.125'],
+    ['0', '0'],
+    ['0.585', '0.585'],
+    ['1.3', '1.3'],
+    ['2.500', '2.5'],
+    ['.75', '0.75'],
+    ['999', '999'],
+  ])('accepts %s kg', (text, quantity) => {
+    expect(pack(text)).toBe(quantity)
+  })
+
+  it.each(['1.1255', '0.0001', '0.6501'])('rejects %s kg, more than 3 decimals', (text) => {
+    expect(pack(text)).toEqual({ error: 'Enter kilos with up to 3 decimals, like 0.65 or 1.125.' })
+  })
+
+  it.each(['-0.65', '-1', '+1', 'abc', '1,5'])('rejects %j', (text) => {
+    expect(pack(text)).toEqual({ error: 'Enter kilos like 0.65 or 1.125.' })
+  })
+
+  it('still packs pieces and trays whole, and no more than the maximum', () => {
+    expect(pack('2', 'piece')).toBe('2')
+    expect(pack('1.5', 'tray')).toEqual({ error: 'Pack whole trays.' })
+    expect(pack('999.001')).toEqual({ error: 'You can pack up to 999 kg.' })
+  })
+
+  it('leaves ordering in steps of 0.25', () => {
+    expect(parse('0.65', 'kg')).toEqual({ error: 'Order kilos in steps of 0.25, like 0.5 or 1.75.' })
+  })
+})
+
 describe('parseQuantity: pieces and trays are whole', () => {
   it.each(['1', '2', '12', '2.0'])('accepts %s', (text) => {
     expect(parseQuantity(text, 'piece').ok).toBe(true)
@@ -76,6 +114,9 @@ describe('stepQuantity', () => {
   it('moves a quantity between steps onto the nearest step in that direction', () => {
     expect(stepQuantity('0.3', 'kg', 1)).toBe('0.5')
     expect(stepQuantity('0.3', 'kg', -1)).toBe('0.25')
+    // A weighed amount, as packed.
+    expect(stepQuantity('0.65', 'kg', 1)).toBe('0.75')
+    expect(stepQuantity('1.125', 'kg', -1)).toBe('1')
     expect(stepQuantity('1.5', 'piece', 1)).toBe('2')
     expect(stepQuantity('1.5', 'piece', -1)).toBe('1')
   })

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition, type FormEvent } from 'react'
+import { InfoIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Unit } from '@/generated/prisma/enums'
 import { ItemThumb } from '@/components/item-thumb'
@@ -9,20 +10,43 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { formatPeso, lineTotal } from '@/lib/core/money'
-import { estimateTotal, ORDER_NOTE_MAX, type OrderInput, type SaveOrderResult } from '@/lib/orders/orders'
-import { parseQuantity, unitName } from '@/lib/core/quantity'
+import {
+  estimateTotal,
+  ORDER_NOTE_MAX,
+  parseOrderAmount,
+  sameAmount,
+  type OrderAmount,
+  type OrderInput,
+  type SavedOrder,
+  type SaveOrderResult,
+} from '@/lib/orders/orders'
+import { formatQuantity, unitName } from '@/lib/core/quantity'
 import { cn } from '@/lib/core/utils'
+import { switchAmount } from '@/lib/items/pieces'
 
-/** An item on sale this week, with its price per unit as a decimal string. */
-export type OrderFormItem = { id: string; name: string; unit: Unit; unitPrice: string; photoUrl: string | null }
+/**
+ * An item on sale this week, with its price per unit as a decimal string. A kg item with
+ * `gramsPerPiece` set can also be ordered by the piece.
+ */
+export type OrderFormItem = {
+  id: string
+  name: string
+  unit: Unit
+  unitPrice: string
+  gramsPerPiece: number | null
+  photoUrl: string | null
+}
 
-/** An order as stored: the quantity of each ordered item by item id, and the note. */
-export type SavedOrder = { quantities: Record<string, string>; note: string }
+/** Shown whenever something is ordered by the piece. */
+export const PIECE_ESTIMATE_NOTE =
+  'Piece weights and the total are estimates only. The final bill is based on the actual weight in kg on packing day.'
 
 /**
  * A week's order: a quantity stepper for each item on sale, a note, and a bar that
  * stays at the bottom of the screen with the estimated total and Save. Suki use it
  * on their order link and the owner in admin, each with their own `save` action.
+ * A kg item with grams per piece set has a kg / pcs toggle: by the piece, the stepper
+ * counts whole pieces and the row shows their estimated weight and cost.
  * The form checks quantities as they are typed; the server checks them again. How a
  * save went shows in a toast; a problem with an amount also shows at its item.
  */
@@ -45,24 +69,47 @@ export function OrderForm({
   barClassName?: string
 }) {
   const [quantities, setQuantities] = useState<Record<string, string>>(() => saved?.quantities ?? {})
+  // Items ordered by the piece. Their quantity is a number of pieces.
+  const [byPiece, setByPiece] = useState<ReadonlySet<string>>(() => new Set(saved?.byPiece))
   const [note, setNote] = useState(saved?.note ?? '')
   const [problems, setProblems] = useState<Record<string, string>>({})
   const [pending, startTransition] = useTransition()
 
   const quantityOf = (item: OrderFormItem) => quantities[item.id] ?? ''
-  const parsed = items.map((item) => ({ item, parsed: parseQuantity(quantityOf(item), item.unit) }))
+  const amountOf = (item: OrderFormItem) => parseOrderAmount(quantityOf(item), item, byPiece.has(item.id))
+  const parsed = items.map((item) => ({ item, parsed: amountOf(item) }))
   const ordered = parsed.flatMap(({ item, parsed }) =>
-    parsed.ok && !parsed.quantity.isZero() ? [{ quantity: parsed.quantity, unitPrice: item.unitPrice }] : [],
+    parsed.ok && !parsed.amount.quantity.isZero() ? [{ ...parsed.amount, unitPrice: item.unitPrice }] : [],
   )
+  const hasPieces = ordered.some((line) => line.orderedPieces !== null)
   // Anything other than zero counts as an entry, including an amount still to be fixed.
-  const hasEntries = parsed.some(({ parsed }) => !parsed.ok || !parsed.quantity.isZero())
+  const hasEntries = parsed.some(({ parsed }) => !parsed.ok || !parsed.amount.quantity.isZero())
   // Saving a stored order with nothing in it cancels it; with no stored order there is nothing to save.
   const cancels = saved !== null && !hasEntries
+  // What the stored order asks for of an item, as the form reads it: pieces, or a quantity in the unit.
+  const savedPieces = new Set(saved?.byPiece)
+  const savedAmount = (item: OrderFormItem) => {
+    const text = saved?.quantities[item.id] ?? '0'
+    return savedPieces.has(item.id) ? { quantity: '0', orderedPieces: Number(text) } : { quantity: text, orderedPieces: null }
+  }
   // Whether the form differs from the stored order, compared as the server stores it: amounts by
-  // value (blank is 0, 1.50 is 1.5) and the note trimmed. Once a save refreshes `saved`, it no longer does.
+  // value (blank is 0, 1.50 is 1.5), kg or pieces, and the note trimmed. Once a save refreshes
+  // `saved`, it no longer does.
   const changed =
     note.trim() !== (saved?.note ?? '') ||
-    parsed.some(({ item, parsed }) => !parsed.ok || !parsed.quantity.equals(saved?.quantities[item.id] ?? '0'))
+    parsed.some(({ item, parsed }) => !parsed.ok || !sameAmount(savedAmount(item), parsed.amount))
+
+  /** Switches an item between kilos and pieces, keeping about the same weight. */
+  function setPieceMode(item: OrderFormItem, pieces: boolean) {
+    if (pieces === byPiece.has(item.id)) return
+    setQuantity(item.id, item.gramsPerPiece === null ? '' : switchAmount(quantityOf(item), pieces, item.gramsPerPiece))
+    setByPiece((current) => {
+      const next = new Set(current)
+      if (pieces) next.add(item.id)
+      else next.delete(item.id)
+      return next
+    })
+  }
 
   function setQuantity(itemId: string, value: string) {
     setQuantities((current) => ({ ...current, [itemId]: value }))
@@ -74,7 +121,7 @@ export function OrderForm({
   }
 
   function checkQuantity(item: OrderFormItem) {
-    const result = parseQuantity(quantityOf(item), item.unit)
+    const result = amountOf(item)
     if (!result.ok) setProblems((current) => ({ ...current, [item.id]: result.error }))
   }
 
@@ -92,6 +139,7 @@ export function OrderForm({
     const input: OrderInput = {
       weekId,
       quantities: Object.fromEntries(items.map((item) => [item.id, quantityOf(item)])),
+      byPiece: items.filter((item) => byPiece.has(item.id)).map((item) => item.id),
       note,
     }
     startTransition(async () => {
@@ -118,9 +166,11 @@ export function OrderForm({
             key={item.id}
             item={item}
             value={quantityOf(item)}
+            byPiece={byPiece.has(item.id)}
             problem={problems[item.id]}
             onChange={(value) => setQuantity(item.id, value)}
             onBlur={() => checkQuantity(item)}
+            onPieceModeChange={(pieces) => setPieceMode(item, pieces)}
           />
         ))}
       </ul>
@@ -165,6 +215,12 @@ export function OrderForm({
             {pending ? 'Saving…' : cancels ? 'Cancel order' : 'Save order'}
           </Button>
         </div>
+        {hasPieces && (
+          <p className="mt-2 flex items-start gap-2 text-muted-foreground">
+            <InfoIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+            {PIECE_ESTIMATE_NOTE}
+          </p>
+        )}
       </div>
     </form>
   )
@@ -173,20 +229,27 @@ export function OrderForm({
 function OrderItemRow({
   item,
   value,
+  byPiece,
   problem,
   onChange,
   onBlur,
+  onPieceModeChange,
 }: {
   item: OrderFormItem
   value: string
+  /** Ordered by the piece: `value` is a number of pieces. */
+  byPiece: boolean
   problem: string | undefined
   onChange: (value: string) => void
   onBlur: () => void
+  onPieceModeChange: (pieces: boolean) => void
 }) {
   const inputId = `quantity-${item.id}`
   const problemId = `${inputId}-problem`
-  const parsed = parseQuantity(value, item.unit)
-  const amount = parsed.ok && !parsed.quantity.isZero() ? parsed.quantity : null
+  const parsed = parseOrderAmount(value, item, byPiece)
+  const amount: OrderAmount | null = parsed.ok && !parsed.amount.quantity.isZero() ? parsed.amount : null
+  // Also while ordered by the piece after the owner stopped it, so the suki can switch back to kg.
+  const hasToggle = item.unit === 'kg' && (item.gramsPerPiece !== null || byPiece)
 
   return (
     <li className={cn('flex items-center gap-3 px-4 py-3 transition-colors', amount && 'bg-accent/40')}>
@@ -194,18 +257,28 @@ function OrderItemRow({
       <div className="min-w-0 flex-1">
         <label htmlFor={inputId} className="block text-base font-medium break-words">
           {item.name}
-          <span className="sr-only">, in {unitName(item.unit, '2')}</span>
+          <span className="sr-only">, in {byPiece ? 'pieces' : unitName(item.unit, '2')}</span>
         </label>
         <p className="text-muted-foreground">
           {formatPeso(item.unitPrice)} per {item.unit}
-          {amount && (
-            <>
-              {' · '}
-              <span className="font-medium text-foreground tabular-nums">
-                {formatPeso(lineTotal(amount, item.unitPrice))}
-              </span>
-            </>
-          )}
+          {amount &&
+            (amount.orderedPieces !== null ? (
+              <>
+                {' · '}
+                <span className="whitespace-nowrap">≈ {formatQuantity(amount.quantity, 'kg')}</span>
+                {' · '}
+                <span className="font-medium whitespace-nowrap text-foreground tabular-nums">
+                  est. {formatPeso(lineTotal(amount.quantity, item.unitPrice))}
+                </span>
+              </>
+            ) : (
+              <>
+                {' · '}
+                <span className="font-medium text-foreground tabular-nums">
+                  {formatPeso(lineTotal(amount.quantity, item.unitPrice))}
+                </span>
+              </>
+            ))}
         </p>
         {problem && (
           <p id={problemId} className="mt-0.5 text-destructive">
@@ -213,16 +286,48 @@ function OrderItemRow({
           </p>
         )}
       </div>
-      <QuantityStepper
-        id={inputId}
-        name={item.name}
-        unit={item.unit}
-        value={value}
-        invalid={!!problem}
-        describedBy={problem ? problemId : undefined}
-        onChange={onChange}
-        onBlur={onBlur}
-      />
+      <div className="flex shrink-0 flex-col items-stretch gap-1.5">
+        {hasToggle && <PieceToggle name={item.name} byPiece={byPiece} onChange={onPieceModeChange} />}
+        <QuantityStepper
+          id={inputId}
+          name={item.name}
+          unit={byPiece ? 'piece' : item.unit}
+          value={value}
+          invalid={!!problem}
+          describedBy={problem ? problemId : undefined}
+          onChange={onChange}
+          onBlur={onBlur}
+        />
+      </div>
     </li>
+  )
+}
+
+/** Whether a kg item is ordered by the kilo or by the piece: two buttons, one pressed. */
+function PieceToggle({
+  name,
+  byPiece,
+  onChange,
+}: {
+  name: string
+  byPiece: boolean
+  onChange: (pieces: boolean) => void
+}) {
+  return (
+    <div role="group" aria-label={`Order ${name} in`} className="grid grid-cols-2 gap-0.5 rounded-lg bg-muted p-0.5">
+      {[false, true].map((pieces) => (
+        <Button
+          key={String(pieces)}
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={byPiece === pieces}
+          onClick={() => onChange(pieces)}
+          className="h-7 rounded-md text-sm text-muted-foreground hover:bg-background/60 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+        >
+          {pieces ? 'pcs' : 'kg'}
+        </Button>
+      ))}
+    </div>
   )
 }

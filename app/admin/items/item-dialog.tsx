@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { PHOTO_ACCEPT, PHOTO_HINT, photoProblem } from '@/lib/items/item-photo'
+import { parseGramsPerPiece, piecesPerKgLabel } from '@/lib/items/pieces'
 import { saveItem } from '../actions'
 import { itemFormData, itemSchema, UNITS, type ItemInput, type ItemRow } from '../schemas'
 
@@ -62,10 +63,16 @@ type PhotoChange = { kind: 'keep' } | { kind: 'remove' } | { kind: 'replace'; fi
 function ItemForm({ item, onSaved }: { item?: ItemRow; onSaved: () => void }) {
   const form = useForm<ItemInput>({
     resolver: zodResolver(itemSchema),
-    defaultValues: { name: item?.name ?? '', unit: item?.unit ?? 'kg', active: item?.active ?? true },
+    defaultValues: {
+      name: item?.name ?? '',
+      unit: item?.unit ?? 'kg',
+      active: item?.active ?? true,
+      gramsPerPiece: item?.gramsPerPiece?.toString() ?? '',
+    },
   })
   const { isDirty, isSubmitting } = form.formState
-  const name = useWatch({ control: form.control, name: 'name' })
+  const [name, unit, gramsText] = useWatch({ control: form.control, name: ['name', 'unit', 'gramsPerPiece'] })
+  const grams = parseGramsPerPiece(gramsText)
 
   const fileInput = useRef<HTMLInputElement>(null)
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' })
@@ -149,6 +156,48 @@ function ItemForm({ item, onSaved }: { item?: ItemRow; onSaved: () => void }) {
             </Field>
           )}
         />
+        {/* Only kg items are ordered by the piece. For other units the value is left out when saved. */}
+        {unit === 'kg' && (
+          <Controller
+            control={form.control}
+            name="gramsPerPiece"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor="item-grams">
+                  Estimated grams per piece <span className="font-normal text-muted-foreground">(optional)</span>
+                </FieldLabel>
+                <div className="flex items-center gap-3">
+                  <div className="relative w-32 shrink-0">
+                    <Input
+                      {...field}
+                      id="item-grams"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="110"
+                      aria-invalid={fieldState.invalid}
+                      aria-describedby="item-grams-per-kg item-grams-hint"
+                      className="pr-8 tabular-nums"
+                    />
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground"
+                    >
+                      g
+                    </span>
+                  </div>
+                  <span id="item-grams-per-kg" aria-live="polite" className="text-muted-foreground tabular-nums">
+                    {grams.ok && grams.grams !== null && piecesPerKgLabel(grams.grams)}
+                  </span>
+                </div>
+                <FieldDescription id="item-grams-hint">
+                  Lets suki order by the piece, shown with an estimated weight. Packing and the bill use the
+                  weighed kg. Leave blank to sell by the kilo only.
+                </FieldDescription>
+                <FieldError errors={[fieldState.error]} />
+              </Field>
+            )}
+          />
+        )}
         <Field data-invalid={!!photoError}>
           <FieldLabel htmlFor="item-photo">Photo</FieldLabel>
           <div className="flex items-center gap-4">

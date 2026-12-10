@@ -12,6 +12,7 @@ import { formatPeso, lineTotal, sumLines } from '@/lib/core/money'
 import { parsePackedQuantity } from '@/lib/packing/packing'
 import { formatQuantity, unitName } from '@/lib/core/quantity'
 import { cn } from '@/lib/core/utils'
+import { formatPieceOrder } from '@/lib/items/pieces'
 import { savePacking } from './actions'
 
 /** An order line to pack. Quantities and the price are decimal strings. */
@@ -19,7 +20,10 @@ export type PackingLine = {
   itemId: string
   name: string
   unit: Unit
+  /** For a line ordered by the piece: their estimated kg. */
   ordered: string
+  /** For a kg item ordered by the piece: how many pieces. Null otherwise. */
+  orderedPieces: number | null
   /** The amount packed so far: the ordered amount until the owner changes it. */
   packed: string
   /** This week's price per unit, or null if the item has no price this week. */
@@ -29,8 +33,10 @@ export type PackingLine = {
 
 /**
  * Packing one order: every line starts at the ordered amount, and the owner changes only
- * the ones that differ (0 when not available). Save keeps the amounts; Mark packed also
- * bills the order. `children` (the replacement lines) shows between the lines and the bar.
+ * the ones that differ (0 when not available). kg are entered as the scale weighs them, to
+ * the gram. A line ordered by the piece starts at its estimated kg, for the owner to replace
+ * with the weighed kg. Save keeps the amounts; Mark packed also bills the order.
+ * `children` (the replacement lines) shows between the lines and the bar.
  */
 export function PackingForm({
   orderId,
@@ -121,6 +127,8 @@ export function PackingForm({
         </ul>
         <p className="mt-2 px-1 text-muted-foreground">
           Every line starts at the ordered amount. Change only what differs; enter 0 if an item is not available.
+          {lines.some((line) => line.orderedPieces !== null) &&
+            ' Lines ordered by the piece start at their estimated weight: enter the kg the scale shows.'}
         </p>
       </form>
 
@@ -191,12 +199,15 @@ function PackingRow({
           {notAvailable ? (
             <Badge variant="secondary">Not available</Badge>
           ) : (
-            changed && <Badge variant="soft">Changed</Badge>
+            changed && <Badge variant="soft">{line.orderedPieces !== null ? 'Weighed' : 'Changed'}</Badge>
           )}
           <span className="sr-only">, packed {unitName(line.unit, '2')}</span>
         </label>
         <p className="text-muted-foreground">
-          Ordered {formatQuantity(line.ordered, line.unit)}
+          Ordered{' '}
+          {line.orderedPieces !== null
+            ? formatPieceOrder(line.orderedPieces, line.ordered)
+            : formatQuantity(line.ordered, line.unit)}
           {line.unitPrice !== null ? ` · ${formatPeso(line.unitPrice)} per ${line.unit}` : ' · no price this week'}
           {packed && !notAvailable && line.unitPrice !== null && (
             <>
@@ -219,7 +230,7 @@ function PackingRow({
             onClick={() => onChange(line.ordered)}
           >
             <Undo2Icon />
-            Use ordered amount
+            {line.orderedPieces !== null ? 'Use estimated weight' : 'Use ordered amount'}
             <span className="sr-only">of {line.name}</span>
           </Button>
         )}
