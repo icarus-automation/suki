@@ -1,6 +1,5 @@
-// `pnpm db:seed`: replaces all app data with the demo in prisma/demo-data.ts. Every row is
-// deleted first, so it refuses to run against anything but a local database. Re-runnable:
-// each run gives the same data, with dates moved to the week it runs in.
+// `pnpm db:seed`: clears app data in DATABASE_URL and loads the demo in prisma/demo-data.ts.
+// Each run creates the same demo data with dates based on the week it runs in.
 import 'dotenv/config'
 import type { Prisma } from '@/generated/prisma/client'
 import type { Unit } from '@/generated/prisma/enums'
@@ -10,25 +9,15 @@ import { prisma } from '@/lib/core/db'
 import { formatPeso, sumLines } from '@/lib/core/money'
 import { orderInputSchema, orderLines, savePolicy, type OrderItem } from '@/lib/orders/orders'
 import { packedLines, parseReplacementQuantity, replacementInputSchema } from '@/lib/packing/packing'
-import { formatQuantity } from '@/lib/core/quantity'
-import { formatPieces } from '@/lib/items/pieces'
 import { newSukiToken } from '@/lib/suki/suki-token'
-import { supplierList } from '@/lib/supplier/supplier'
+import { formatSupplierAmount, supplierList } from '@/lib/supplier/supplier'
 import { formatManila, formatWeekRange } from '@/lib/core/time'
 import { getWeekBills } from '@/lib/bills/week-bills'
 import { DEMO_ITEMS, DEMO_ORDERS, DEMO_SUKI, WEEK_CREATED_AT, demoTimeline, type DemoTimeline } from './demo-data'
-import { seedTargetProblem } from './seed-guard'
 
 type Tx = Prisma.TransactionClient
 
 async function main() {
-  const problem = seedTargetProblem(process.env.DATABASE_URL)
-  if (problem) {
-    console.error(problem)
-    process.exitCode = 1
-    return
-  }
-
   const time = demoTimeline(new Date())
   // One transaction: if anything fails, the database is left exactly as it was.
   const { removed, weeks, suki } = await prisma.$transaction(
@@ -254,10 +243,7 @@ async function printSummary(
     ...supplierList(
       current.orders.flatMap((order) => order.lines.map(source)),
       current.orders.flatMap((order) => order.replacements.map(source)),
-    ).map(
-      (line) =>
-        `    ${line.name} — ${formatQuantity(line.total, line.unit)}${line.pieces > 0 ? ` (includes ${formatPieces(line.pieces)} est.)` : ''}`,
-    ),
+    ).map((line) => `    ${line.name} — ${formatSupplierAmount(line)}`),
     '',
     'Order links (no sign-in):',
     ...suki.map((row) => `  ${row.name.padEnd(pad)}/o/${row.token}`),

@@ -3,17 +3,14 @@ import { notFound } from 'next/navigation'
 import { TruckIcon } from 'lucide-react'
 import type { Prisma } from '@/generated/prisma/client'
 import type { Unit } from '@/generated/prisma/enums'
-import { CopyButton } from '@/components/copy-button'
 import { EmptyState } from '@/components/empty-state'
-import { ItemThumb } from '@/components/item-thumb'
 import { buttonVariants } from '@/components/ui/button'
 import { prisma } from '@/lib/core/db'
-import { formatQuantity } from '@/lib/core/quantity'
-import { formatPieces } from '@/lib/items/pieces'
 import { photoUrl } from '@/lib/core/r2'
-import { supplierList, supplierText, type SupplierSource } from '@/lib/supplier/supplier'
+import { supplierList, type SupplierSource } from '@/lib/supplier/supplier'
 import { formatWeekRange } from '@/lib/core/time'
 import { WeekHeader } from '../week-pages'
+import { SupplierItems } from './supplier-items'
 
 const item = { select: { id: true, name: true, unit: true, photoKey: true } } as const
 
@@ -31,7 +28,8 @@ function toSource({
 
 /**
  * What to buy for one week: the total of each item across every order, pahabol ones
- * included, plus replacement lines. The caller has already checked for the owner.
+ * included, plus replacement lines, with a pahabol buffer on top that the owner types in
+ * (kept in her browser). The caller has already checked for the owner.
  */
 export async function SupplierList({ weekId }: { weekId: string }) {
   const week = await prisma.week.findUnique({
@@ -94,40 +92,18 @@ export async function SupplierList({ weekId }: { weekId: string }) {
   return (
     <>
       {header}
-      <section aria-labelledby="supplier-items" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="supplier-items" className="font-heading text-base font-semibold">
-            Items <span className="font-normal text-muted-foreground">({list.length})</span>
-          </h2>
-          <CopyButton text={supplierText(list)} size="default" copiedMessage="Supplier list copied">
-            Copy as text
-          </CopyButton>
-        </div>
-        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
-          {list.map((line) => (
-            <li key={line.itemId} className="flex items-center gap-3 px-4 py-3">
-              <ItemThumb name={line.name} photoUrl={photoUrl(photoKeys.get(line.itemId) ?? null)} />
-              <div className="min-w-0 flex-1">
-                <p className="font-medium break-words">{line.name}</p>
-                {line.pieces > 0 && <p className="text-muted-foreground">Includes {formatPieces(line.pieces)} est.</p>}
-                {!line.replacement.isZero() && (
-                  <p className="text-muted-foreground">
-                    Includes {formatQuantity(line.replacement, line.unit)} for replacements
-                  </p>
-                )}
-              </div>
-              <span className="text-base font-semibold whitespace-nowrap tabular-nums">
-                {formatQuantity(line.total, line.unit)}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="px-1 text-muted-foreground">
-          These totals follow what was ordered, not what was packed.
-          {list.some((line) => line.pieces > 0) && ' Items ordered by the piece count at their estimated weight.'} Copy
-          as text puts one item on each line for Messenger.
-        </p>
-      </section>
+      <SupplierItems
+        weekId={week.id}
+        items={list.map((line) => ({
+          itemId: line.itemId,
+          name: line.name,
+          unit: line.unit,
+          quantity: line.quantity.toString(),
+          replacement: line.replacement.toString(),
+          pieces: line.pieces,
+          photoUrl: photoUrl(photoKeys.get(line.itemId) ?? null),
+        }))}
+      />
     </>
   )
 }

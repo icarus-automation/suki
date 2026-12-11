@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 
 /** Item photos are served from the R2 bucket's public URL (see lib/core/r2.ts). */
 function photoPatterns(): URL[] {
@@ -11,6 +12,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Link-preview fetchers that read a page's tags from its <head> only. For them a page waits
+  // for its metadata instead of streaming it in after the head. Next.js's own list already has
+  // Messenger (facebookexternalhit), WhatsApp, Telegram, Slack and Discord; Viber is added.
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|Viber`, HTML_LIMITED_BOT_UA_RE.flags),
   images: {
     remotePatterns: photoPatterns(),
   },

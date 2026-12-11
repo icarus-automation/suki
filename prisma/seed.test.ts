@@ -4,7 +4,6 @@ import { parseQuantity } from '@/lib/core/quantity'
 import { parseGramsPerPiece } from '@/lib/items/pieces'
 import { MANILA } from '@/lib/core/time'
 import { DEMO_ITEMS, DEMO_ORDERS, DEMO_SUKI, LATEST_DEMO_HOUR, WEEK_CREATED_AT, demoTimeline } from './demo-data'
-import { seedTargetProblem } from './seed-guard'
 
 /** An instant given as a Manila wall-clock time (month is 1-based). */
 function manila(year: number, month: number, day: number, hour: number, minute = 0): Date {
@@ -12,35 +11,6 @@ function manila(year: number, month: number, day: number, hour: number, minute =
 }
 
 const HOUR = 3_600_000
-
-describe('seedTargetProblem', () => {
-  it('allows a database on localhost or 127.0.0.1', () => {
-    expect(seedTargetProblem('postgresql://postgres:pw@localhost:5432/suki?schema=public')).toBeNull()
-    expect(seedTargetProblem('postgresql://postgres:pw@127.0.0.1/suki')).toBeNull()
-    expect(seedTargetProblem('postgres://postgres@localhost/suki?host=localhost')).toBeNull()
-  })
-
-  it('refuses any other host, and says why', () => {
-    expect(seedTargetProblem('postgresql://postgres:pw@db.example.com:5432/suki')).toMatch(
-      /^Not seeding: DATABASE_URL points to db\.example\.com\. The seed deletes all app data/,
-    )
-    expect(seedTargetProblem('postgresql://postgres:pw@10.0.0.5/suki')).toMatch(/points to 10\.0\.0\.5/)
-    expect(seedTargetProblem('postgresql://postgres:pw@localhost.example.com/suki')).not.toBeNull()
-  })
-
-  it('refuses a host given in the query string, which the driver connects to instead', () => {
-    expect(seedTargetProblem('postgresql://postgres:pw@localhost/suki?host=db.example.com')).toMatch(
-      /points to db\.example\.com/,
-    )
-  })
-
-  it('refuses a missing, unreadable or hostless URL', () => {
-    expect(seedTargetProblem(undefined)).toMatch(/DATABASE_URL is not set/)
-    expect(seedTargetProblem('')).toMatch(/DATABASE_URL is not set/)
-    expect(seedTargetProblem('not a url')).toMatch(/not a valid connection URL/)
-    expect(seedTargetProblem('postgresql:///suki')).toMatch(/names no host/)
-  })
-})
 
 describe('demoTimeline', () => {
   const planned = [

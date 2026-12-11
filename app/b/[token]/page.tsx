@@ -10,12 +10,17 @@ import { formatPeso } from '@/lib/core/money'
 import { formatWeekRange } from '@/lib/core/time'
 import { billFor, orderForBill, weekPrices } from '@/lib/bills/week-bills'
 import { cn } from '@/lib/core/utils'
+import { shareMetadata } from '@/lib/share/share'
+import { billLinkPreview } from './preview'
 
-export const metadata: Metadata = {
-  title: 'Your bill',
-  description: 'Your bill for this week.',
-  // A personal link: keep it out of search results.
-  robots: { index: false, follow: false },
+export async function generateMetadata({ params }: PageProps<'/b/[token]'>): Promise<Metadata> {
+  const { token } = await params
+  return {
+    title: 'Your bill',
+    // A personal link: keep it out of search results.
+    robots: { index: false, follow: false },
+    ...shareMetadata(await billLinkPreview(token), `/b/${encodeURIComponent(token)}`),
+  }
 }
 
 /** A suki's bill, read-only, from the link the owner sends them. No sign-in. */

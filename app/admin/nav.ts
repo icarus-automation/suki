@@ -5,6 +5,7 @@ import {
   ChartColumnIcon,
   ClipboardListIcon,
   GlobeIcon,
+  LayoutDashboardIcon,
   PackageCheckIcon,
   ReceiptTextIcon,
   TruckIcon,
@@ -26,6 +27,10 @@ export type NavSection = { label: string; items: NavItem[] }
 
 /** The admin sidebar, top to bottom. To add a page to the sidebar, add its entry here. */
 export const NAV: NavSection[] = [
+  {
+    label: 'Overview',
+    items: [{ label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboardIcon }],
+  },
   {
     label: 'Weekly',
     items: [

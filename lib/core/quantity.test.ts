@@ -61,6 +61,27 @@ describe('parseQuantity: packed kg are weighed to the gram', () => {
   })
 })
 
+describe('parseQuantity: extra bought from the supplier, to the gram', () => {
+  function buy(text: string, unit: 'kg' | 'piece' | 'tray' = 'kg') {
+    const result = parseQuantity(text, unit, 'buy')
+    return result.ok ? result.quantity.toString() : { error: result.error }
+  }
+
+  it('takes kilos to the gram, and blank as none', () => {
+    expect(buy('0.5')).toBe('0.5')
+    expect(buy('0.1')).toBe('0.1')
+    expect(buy('1.125')).toBe('1.125')
+    expect(buy('')).toBe('0')
+  })
+
+  it('words its errors for buying', () => {
+    expect(buy('0.0001')).toEqual({ error: 'Enter kilos with up to 3 decimals, like 0.5 or 1.25.' })
+    expect(buy('-1')).toEqual({ error: 'Enter kilos like 0.5 or 1.25.' })
+    expect(buy('1.5', 'piece')).toEqual({ error: 'Buy whole pieces.' })
+    expect(buy('1000', 'tray')).toEqual({ error: 'You can buy up to 999 trays.' })
+  })
+})
+
 describe('parseQuantity: pieces and trays are whole', () => {
   it.each(['1', '2', '12', '2.0'])('accepts %s', (text) => {
     expect(parseQuantity(text, 'piece').ok).toBe(true)

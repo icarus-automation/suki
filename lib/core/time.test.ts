@@ -1,6 +1,14 @@
 import { TZDate } from '@date-fns/tz'
 import { describe, expect, it } from 'vitest'
-import { formatCountdown, formatManila, formatWeekRange, isOrderingOpen, MANILA, nextCutoff } from './time'
+import {
+  formatCountdown,
+  formatManila,
+  formatWeekRange,
+  formatWeekStart,
+  isOrderingOpen,
+  MANILA,
+  nextCutoff,
+} from './time'
 
 /** An instant given as a Manila wall-clock time (month is 1-based). */
 function manila(year: number, month: number, day: number, hour: number, minute = 0): Date {
@@ -66,6 +74,12 @@ describe('formatting in Manila time', () => {
 
   it('labels the Thursday-to-Tuesday cycle', () => {
     expect(formatWeekRange(week.cutoffAt)).toBe('Dec 10 – Dec 15')
+  })
+
+  it('names the week by its Thursday', () => {
+    expect(formatWeekStart(week.cutoffAt)).toBe('Dec 10')
+    // Across the year end: the week that closes Sat, Jan 2 started Thu, Dec 31.
+    expect(formatWeekStart(new Date('2027-01-02T08:00:00.000Z'))).toBe('Dec 31')
   })
 })
 

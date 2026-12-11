@@ -10,7 +10,7 @@ import { formatPeso, sumLines } from '@/lib/core/money'
 import { formatQuantity } from '@/lib/core/quantity'
 import { getWeekBills } from '@/lib/bills/week-bills'
 import { WeekHeader } from '../week-pages'
-import { PaidChart, SoldChart, type SoldItem } from './sales-charts'
+import { PaidChart, SoldCharts, type SoldItem } from './sales-charts'
 
 const UNIT_TITLES: Record<Unit, string> = { kg: 'By the kilo', piece: 'By the piece', tray: 'By the tray' }
 const UNITS: Unit[] = ['kg', 'piece', 'tray']
@@ -133,12 +133,9 @@ export async function WeekSales({ weekId }: { weekId: string }) {
             {soldByUnit.length === 0 ? (
               <p className="text-muted-foreground">Nothing was packed on this week’s bills.</p>
             ) : (
-              soldByUnit.map((group) => (
-                <section key={group.unit} aria-label={UNIT_TITLES[group.unit]} className="space-y-2">
-                  <h3 className="font-medium text-muted-foreground">{UNIT_TITLES[group.unit]}</h3>
-                  <SoldChart items={group.items} />
-                </section>
-              ))
+              <SoldCharts
+                groups={soldByUnit.map((group) => ({ key: group.unit, title: UNIT_TITLES[group.unit], items: group.items }))}
+              />
             )}
           </CardContent>
         </Card>

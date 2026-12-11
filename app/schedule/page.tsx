@@ -21,12 +21,13 @@ import { prisma } from '@/lib/core/db'
 import { countdownTarget, cycleDates, cycleIndex, nextDay, SCHEDULE, type ScheduleDay } from '@/lib/schedule/schedule'
 import { formatManila } from '@/lib/core/time'
 import { cn } from '@/lib/core/utils'
+import { SCHEDULE_PREVIEW, shareMetadata } from '@/lib/share/share'
 import { CutoffCountdown } from './cutoff-countdown'
 
 export const metadata: Metadata = {
   title: 'Weekly schedule',
-  description: 'Today’s stage of the weekly cycle, what to do each day, and when orders close.',
   robots: { index: false, follow: false },
+  ...shareMetadata(SCHEDULE_PREVIEW, '/schedule'),
 }
 
 /** Each day's icon in the timeline, by day of the cycle. */

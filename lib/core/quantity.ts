@@ -26,21 +26,25 @@ const PLAIN_DECIMAL = /^(?=\.?\d)\d{0,6}(\.\d{0,6})?$/
 
 export type ParsedQuantity = { ok: true; quantity: Decimal } | { ok: false; error: string }
 
-/** What the quantity is for, which words its error messages: ordering it, or packing it. */
-export type QuantityUse = 'order' | 'pack'
+/**
+ * What the quantity is for, which words its error messages: ordering it, packing it, or
+ * buying extra of it from the supplier (the supplier list's pahabol buffer).
+ */
+export type QuantityUse = 'order' | 'pack' | 'buy'
 
-const VERB: Record<QuantityUse, string> = { order: 'Order', pack: 'Pack' }
+const VERB: Record<QuantityUse, string> = { order: 'Order', pack: 'Pack', buy: 'Buy' }
 
 /** What to say when kilos are not in the right steps, or not a number at all. */
 const KG_ERRORS: Record<QuantityUse, { steps: string; format: string }> = {
   order: { steps: 'Order kilos in steps of 0.25, like 0.5 or 1.75.', format: 'Enter kilos like 0.25 or 1.5.' },
   pack: { steps: 'Enter kilos with up to 3 decimals, like 0.65 or 1.125.', format: 'Enter kilos like 0.65 or 1.125.' },
+  buy: { steps: 'Enter kilos with up to 3 decimals, like 0.5 or 1.25.', format: 'Enter kilos like 0.5 or 1.25.' },
 }
 
 /**
  * Reads a quantity as typed. Blank counts as zero, which means the item is not ordered.
- * Ordered kg must be a multiple of 0.25; packed kg are the scale's weight, to the gram
- * (up to 3 decimals). Pieces and trays are whole either way.
+ * Ordered kg must be a multiple of 0.25; packed and bought kg are to the gram (up to 3
+ * decimals). Pieces and trays are whole either way.
  */
 export function parseQuantity(text: string, unit: Unit, use: QuantityUse = 'order'): ParsedQuantity {
   const trimmed = text.trim()
@@ -52,7 +56,7 @@ export function parseQuantity(text: string, unit: Unit, use: QuantityUse = 'orde
   if (quantity.greaterThan(MAX_QUANTITY)) {
     return { ok: false, error: `You can ${use} up to ${formatQuantity(MAX_QUANTITY, unit)}.` }
   }
-  const step = use === 'pack' ? PACKED_STEP : QUANTITY_STEP
+  const step = use === 'order' ? QUANTITY_STEP : PACKED_STEP
   if (!quantity.mod(step[unit]).isZero()) {
     return { ok: false, error: unit === 'kg' ? KG_ERRORS[use].steps : `${VERB[use]} whole ${PLURAL[unit]}.` }
   }

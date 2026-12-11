@@ -1,14 +1,11 @@
 'use client'
 
 import { createColumnHelper, tableFeatures, useTable } from '@tanstack/react-table'
-import { CarrotIcon, PencilIcon } from 'lucide-react'
-import { EmptyState } from '@/components/empty-state'
+import { PencilIcon } from 'lucide-react'
 import { ItemThumb } from '@/components/item-thumb'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { ItemRow } from '../schemas'
-import { AddItemButton } from './add-item-button'
 import { ItemDialog } from './item-dialog'
 
 const features = tableFeatures({})
@@ -34,11 +31,6 @@ const columns = column.columns([
       </>
     ),
   }),
-  column.accessor('active', {
-    header: 'Status',
-    cell: (info) =>
-      info.getValue() ? <Badge variant="soft">Active</Badge> : <Badge variant="outline">Inactive</Badge>,
-  }),
   column.display({
     id: 'actions',
     header: () => <span className="sr-only">Actions</span>,
@@ -52,19 +44,9 @@ const columns = column.columns([
   }),
 ])
 
+/** One tab's items, Active or Inactive: the page shows which, and what to do when there are none. */
 export function ItemsTable({ items }: { items: ItemRow[] }) {
   const table = useTable({ features, columns, data: items, getRowId: (item) => item.id })
-
-  if (items.length === 0) {
-    return (
-      <EmptyState
-        icon={<CarrotIcon />}
-        title="No items yet"
-        description="Add the first item you sell. You set its price each week."
-        action={<AddItemButton />}
-      />
-    )
-  }
 
   return (
     <div className="overflow-hidden rounded-lg border bg-card">

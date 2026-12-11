@@ -11,10 +11,12 @@ import { formatPeso } from '@/lib/core/money'
 import { photoUrl } from '@/lib/core/r2'
 import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
 import { cn } from '@/lib/core/utils'
+import { shareMetadata } from '@/lib/share/share'
+import { currentPricesPreview } from './preview'
 
-export const metadata: Metadata = {
-  title: 'This week’s prices',
-  description: 'This week’s produce prices and order cutoff.',
+/** The link preview names the current week, read fresh like the prices below. */
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: 'This week’s prices', ...shareMetadata(await currentPricesPreview(), '/prices') }
 }
 
 // Public and read-only. Suki open this from Messenger, so it is laid out for phones first.

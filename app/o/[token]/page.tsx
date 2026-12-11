@@ -14,13 +14,18 @@ import { photoUrl } from '@/lib/core/r2'
 import { isSukiToken } from '@/lib/suki/suki-token'
 import { formatManila, formatWeekRange, isOrderingOpen } from '@/lib/core/time'
 import { cn } from '@/lib/core/utils'
+import { shareMetadata } from '@/lib/share/share'
 import { saveSukiOrder } from './actions'
+import { orderLinkPreview } from './preview'
 
-export const metadata: Metadata = {
-  title: 'Your order',
-  description: 'Your order for this week.',
-  // A personal link: keep it out of search results.
-  robots: { index: false, follow: false },
+export async function generateMetadata({ params }: PageProps<'/o/[token]'>): Promise<Metadata> {
+  const { token } = await params
+  return {
+    title: 'Your order',
+    // A personal link: keep it out of search results.
+    robots: { index: false, follow: false },
+    ...shareMetadata(await orderLinkPreview(token), `/o/${encodeURIComponent(token)}`),
+  }
 }
 
 const ESTIMATE_NOTE = 'Amounts are estimates. The final bill uses what is actually packed.'

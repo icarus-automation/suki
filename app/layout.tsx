@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { ClerkProvider } from '@clerk/nextjs'
 import { DM_Sans } from 'next/font/google'
 import { Toaster } from '@/components/ui/sonner'
+import { appUrl } from '@/lib/share/share'
 import './globals.css'
 
 const dmSans = DM_Sans({
@@ -10,6 +11,8 @@ const dmSans = DM_Sans({
 })
 
 export const metadata: Metadata = {
+  // Makes link-preview images absolute https:// links, as Messenger and Viber require (lib/share).
+  metadataBase: appUrl(),
   title: { default: 'Suki', template: '%s · Suki' },
   description: 'Weekly produce prices.',
 }

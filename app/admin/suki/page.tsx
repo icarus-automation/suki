@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon, PlusIcon, UsersIcon } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
@@ -8,9 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { requireOwner } from '@/lib/core/auth'
 import { prisma } from '@/lib/core/db'
-import { cn } from '@/lib/core/utils'
 import { ActionButton } from '../action-button'
 import { archiveSuki, reactivateSuki } from '../actions'
+import { FilterTabs } from '../filter-tabs'
 import { CopyLinkButton } from './copy-link-button'
 import { SukiDialog } from './suki-dialog'
 
@@ -66,29 +65,15 @@ async function SukiList({ searchParams }: Pick<PageProps<'/admin/suki'>, 'search
     )
   }
 
-  const filters = [
-    { label: 'Active', href: '/admin/suki', count: activeCount, current: !archived },
-    { label: 'Archived', href: '/admin/suki?show=archived', count: archivedCount, current: archived },
-  ]
-
   return (
     <>
-      <nav aria-label="Active or archived" className="mb-4 flex gap-1">
-        {filters.map((filter) => (
-          <Link
-            key={filter.label}
-            href={filter.href}
-            aria-current={filter.current ? 'page' : undefined}
-            className={cn(
-              'inline-flex h-8 items-center gap-1.5 rounded-md px-3 font-medium transition-colors',
-              filter.current ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}
-          >
-            {filter.label}
-            <span className="font-normal tabular-nums">{filter.count}</span>
-          </Link>
-        ))}
-      </nav>
+      <FilterTabs
+        label="Active or archived"
+        tabs={[
+          { label: 'Active', href: '/admin/suki', count: activeCount, current: !archived },
+          { label: 'Archived', href: '/admin/suki?show=archived', count: archivedCount, current: archived },
+        ]}
+      />
 
       {suki.length === 0 ? (
         archived ? (

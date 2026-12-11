@@ -51,9 +51,19 @@ export function formatCountdown(ms: number): string {
   return days > 0 ? `${days}d ${clock}` : clock
 }
 
+/** The Thursday, in Manila, that starts the cycle a cutoff belongs to. */
+function weekStart(cutoffAt: Date): Date {
+  return startOfWeek(cutoffAt, { weekStartsOn: THURSDAY, in: tz(MANILA) })
+}
+
 /** The Thursday-to-Tuesday cycle a cutoff belongs to, e.g. "Dec 10 – Dec 15". */
 export function formatWeekRange(cutoffAt: Date): string {
-  const thursday = startOfWeek(cutoffAt, { weekStartsOn: THURSDAY, in: tz(MANILA) })
+  const thursday = weekStart(cutoffAt)
   const tuesday = addDays(thursday, 5)
   return `${formatManila(thursday, 'MMM d')} – ${formatManila(tuesday, 'MMM d')}`
+}
+
+/** The first day of a cutoff's cycle, e.g. "Dec 10": a week's short name, as on a chart's axis. */
+export function formatWeekStart(cutoffAt: Date): string {
+  return formatManila(weekStart(cutoffAt), 'MMM d')
 }
